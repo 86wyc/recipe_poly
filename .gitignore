@@ -13,3 +13,7 @@ node_modules/
 .env.daemon
 !.env.example
 !sync_daemon/.env.daemon.example
+.vercel
+.env*
+.env.*
+!.env.verify.example
