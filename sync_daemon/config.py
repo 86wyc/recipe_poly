@@ -30,10 +30,10 @@ class DaemonSettings(BaseSettings):
     COMFYUI_URL: AnyHttpUrl = Field(default="http://localhost:8188")
 
     # Cloudflare R2
-    R2_ENDPOINT_URL: AnyHttpUrl = Field(..., env="R2_ENDPOINT_URL")
-    R2_ACCESS_KEY_ID: str = Field(..., env="R2_ACCESS_KEY_ID")
-    R2_SECRET_ACCESS_KEY: str = Field(..., env="R2_SECRET_ACCESS_KEY")
-    R2_BUCKET_NAME: str = Field(..., env="R2_BUCKET_NAME")
+    R2_ENDPOINT_URL: Optional[AnyHttpUrl] = Field(default=None, env="R2_ENDPOINT_URL")
+    R2_ACCESS_KEY_ID: str = Field(default="", env="R2_ACCESS_KEY_ID")
+    R2_SECRET_ACCESS_KEY: str = Field(default="", env="R2_SECRET_ACCESS_KEY")
+    R2_BUCKET_NAME: str = Field(default="", env="R2_BUCKET_NAME")
     # Public base URL for uploaded objects
     R2_PUBLIC_BASE_URL: Optional[AnyHttpUrl] = Field(default=None, env="R2_PUBLIC_BASE_URL")
 

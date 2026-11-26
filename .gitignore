@@ -4,7 +4,6 @@ src/**/*.js
 .next/
 dist/
 /tmp/
-sync_daemon/workflows/*.json
 .venv/
 __pycache__/
 *.pyc

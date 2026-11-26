@@ -52,6 +52,12 @@ class R2Client:
         if not local_path.is_file():
             raise R2UploadError(f"Local file not found: {local_path}")
 
+        if not self.endpoint_url or not self.access_key or not self.bucket_name:
+            raise R2UploadError(
+                "R2 is not configured. Set R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, "
+                "R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME in sync_daemon/.env.daemon."
+            )
+
         try:
             session = aioboto3.Session()
             async with session.client(
