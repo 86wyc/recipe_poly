@@ -4,6 +4,8 @@ import {
   getRecipeBySlug,
   createRecipe,
   getIngredientSubstitutions,
+  getRecipesByIds,
+  type RecipeWithDetails,
 } from '../../db/repositories/recipe.repository';
 import {
   findSimilarRecipes,
@@ -91,17 +93,16 @@ recommendationRouter.post('/recommendations', async (c) => {
     body.excludeRecipeIds,
   );
 
-  const hydrated = await Promise.all(
-    similarResults.map(async ({ recipeId, similarityScore }) => {
-      const recipe = await getRecipeById(recipeId);
-      return recipe ? { recipeId, similarityScore, recipe } : null;
-    }),
-  );
+  const recipeIds = similarResults.map((r) => r.recipeId);
+  const details = await getRecipesByIds(recipeIds);
+  const byId = new Map(details.map((d) => [d.recipe.id, d]));
 
-  const finalResults = hydrated.filter(
-    (item): item is { recipeId: string; similarityScore: number; recipe: NonNullable<Awaited<ReturnType<typeof getRecipeById>>> } =>
-      item !== null,
-  );
+  const finalResults = similarResults
+    .map(({ recipeId, similarityScore }) => {
+      const recipe = byId.get(recipeId);
+      return recipe ? { recipeId, similarityScore, recipe } : null;
+    })
+    .filter((x): x is { recipeId: string; similarityScore: number; recipe: RecipeWithDetails } => x !== null);
 
   return c.json({ success: true, data: finalResults });
 });
