@@ -6,7 +6,9 @@ import * as schema from './schema';
 // Use pooled connection string if provided (Supabase transaction pooler / Neon pooled).
 // Fallback to DATABASE_URL for local development.
 const connectionString =
-  process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL;
+  process.env.DATABASE_URL_POOLED_V2 ||
+  process.env.DATABASE_URL_POOLED ||
+  process.env.DATABASE_URL;
 
 if (!connectionString) {
   throw new Error(
