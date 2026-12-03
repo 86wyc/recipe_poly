@@ -32,16 +32,16 @@ api.route('/', recommendationRouter);
 app.route('/api', api);
 app.route('/', api);
 
-app.get('/api/debug-env', (c) => c.json({
-  hasPooled: Boolean(process.env.DATABASE_URL_POOLED),
-  hasDirect: Boolean(process.env.DATABASE_URL),
-  pooledHost: process.env.DATABASE_URL_POOLED
-    ? new URL(process.env.DATABASE_URL_POOLED).host
-    : null,
-  directHost: process.env.DATABASE_URL
-    ? new URL(process.env.DATABASE_URL).host
-    : null,
-}));
+app.get('/api/debug-env', (c) => {
+  const url = process.env.DATABASE_URL;
+  if (!url) return c.json({ hasDatabaseUrl: false });
+  const host = new URL(url).host;
+  return c.json({
+    hasDatabaseUrl: true,
+    host,
+    isSessionPooler: host.includes('pooler.supabase.com:5432'),
+  });
+});
 
 // Temporary detailed error handler to expose underlying database errors
 app.onError((err, c) => {
