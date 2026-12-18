@@ -51,6 +51,10 @@ class DaemonSettings(BaseSettings):
     R2_UPLOAD_TIMEOUT: float = Field(default=60.0)
     HONO_API_TIMEOUT: float = Field(default=30.0)
 
+    @validator("R2_ENDPOINT_URL", "R2_PUBLIC_BASE_URL", pre=True)
+    def empty_url_to_none(cls, v):
+        return None if v == "" else v
+
     model_config = SettingsConfigDict(
         env_file=".env.daemon",
         env_file_encoding="utf-8",

@@ -55,7 +55,7 @@ python cli.py sync --file <path> --stub-services
 | `OLLAMA_URL` | Default `http://127.0.0.1:11434` |
 | `COMFYUI_URL` | Default `http://127.0.0.1:8188` |
 | `R2_*` | Cloudflare R2 credentials (unused until wiring completed) |
-| `HONO_API_URL` | `https://recipe-poly.vercel.app/api` |
+| `HONO_API_URL` | Base URL without `/api`, e.g. `http://127.0.0.1:3000` local or `https://recipe-poly.vercel.app` prod. Code appends `/api/recipes`. |
 | `TEMP_DIR` | Scratch directory for intermediate PNG/WebP |
 | `LOG_LEVEL` | structlog level |
 | `CONCURRENCY_LIMIT` | Max parallel pipeline jobs |
