@@ -8,6 +8,12 @@ export interface StepDependencyNode {
   description: string;
   is_passive: boolean;
   temp_celsius?: number;
+  title?: string;
+  duration_minutes?: number;
+  visual_cue?: string;
+  plain_english?: string;
+  jargon_term?: string;
+  image_asset_id?: string;
   depends_on_step_ids: string[];
 }
 

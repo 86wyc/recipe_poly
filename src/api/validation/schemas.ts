@@ -10,6 +10,12 @@ export const StepDependencyNodeSchema = z.object({
   description: z.string().min(1),
   is_passive: z.boolean(),
   temp_celsius: z.number().min(-273.15).max(500).optional(),
+  title: z.string().min(1).max(255).optional(),
+  duration_minutes: z.number().positive().optional(),
+  visual_cue: z.string().min(1).optional(),
+  plain_english: z.string().min(1).optional(),
+  jargon_term: z.string().min(1).max(255).optional(),
+  image_asset_id: z.string().uuid().optional(),
   depends_on_step_ids: z.array(z.string().min(1)).default([]),
 });
 
