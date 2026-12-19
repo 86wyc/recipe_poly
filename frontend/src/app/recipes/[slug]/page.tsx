@@ -9,6 +9,7 @@ import {
   type StepDependencyNode,
 } from '@/lib/api-client';
 import { MermaidChart } from '@/components/MermaidChart';
+import { StepCard } from '@/components/StepCard';
 
 function buildMermaidChart(steps: StepDependencyNode[]): string {
   if (!steps.length) return 'graph TD\n  A[No steps]';
@@ -138,19 +139,22 @@ export default function RecipeDetailPage() {
           </ul>
 
           <h2 className="text-xl font-semibold text-stone-900 mb-4">Steps</h2>
-          <ol className="list-decimal list-inside space-y-2 mb-8">
-            {stepDependencyGraph.map((step) => (
-              <li key={step.step_id} className="text-stone-700">
-                {step.description}
-                {step.temp_celsius && (
-                  <span className="text-sm text-stone-500"> ({step.temp_celsius}°C)</span>
-                )}
-              </li>
-            ))}
-          </ol>
+          {stepDependencyGraph.length === 0 ? (
+            <p className="text-stone-500 italic mb-8">No steps yet for this recipe.</p>
+          ) : (
+            <ol className="space-y-3 mb-8">
+              {stepDependencyGraph.map((step, i) => (
+                <StepCard key={step.step_id} step={step} index={i} />
+              ))}
+            </ol>
+          )}
 
-          <h2 className="text-xl font-semibold text-stone-900 mb-4">Step Flow</h2>
-          <MermaidChart graphDefinition={buildMermaidChart(stepDependencyGraph)} />
+          {stepDependencyGraph.length > 0 && (
+            <>
+              <h2 className="text-xl font-semibold text-stone-900 mb-4">Step Flow</h2>
+              <MermaidChart graphDefinition={buildMermaidChart(stepDependencyGraph)} />
+            </>
+          )}
         </div>
       </div>
     </main>
