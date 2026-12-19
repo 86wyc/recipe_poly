@@ -21,6 +21,7 @@ import {
 } from '../src/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { SEED_RECIPES, NEW_INGREDIENTS } from '../src/db/seed-data';
+import { ALLERGENS_BY_NAME } from '../src/db/seed-data/allergens';
 import { StepDependencyNodeSchema } from '../src/api/validation/schemas';
 import {
   validateStepDependencyGraph,
@@ -89,6 +90,15 @@ async function main() {
     process.exit(1);
   }
 
+  // guard: every name in ALLERGENS_BY_NAME must exist as an ingredient row
+  const mappedMissing = Object.keys(ALLERGENS_BY_NAME).filter(
+    (n) => !existingNames.has(n) && !newNames.has(n),
+  );
+  if (mappedMissing.length) {
+    console.error('ALLERGENS_BY_NAME names missing from ingredients: ' + JSON.stringify(mappedMissing));
+    process.exit(1);
+  }
+
   const unusedNew = [...newNames].filter((n) => !referenced.has(n));
   if (unusedNew.length) {
     console.warn('WARNING: defined-but-unused NEW_INGREDIENTS: ' + JSON.stringify(unusedNew));
@@ -100,6 +110,7 @@ async function main() {
   }).from(recipes);
   const existingBySlug = new Map(existingRecipes.map((r) => [r.slug, r]));
 
+  console.log(`ALLERGEN TAG UPDATES: ${Object.keys(ALLERGENS_BY_NAME).length} ingredient names`);
   console.log(`EXISTING RECIPE SLUGS (${existingRecipes.length}): ${JSON.stringify([...existingBySlug.keys()].sort())}`);
   console.log(`SEED TARGETS (${SEED_RECIPES.length}):`);
   for (const r of SEED_RECIPES) {
@@ -122,15 +133,23 @@ async function main() {
   // ---- Apply: one transaction ----
   console.log('\nAPPLYING...');
   await db.transaction(async (tx) => {
-    // 1) upsert NEW_INGREDIENTS by name
+    // 1) upsert NEW_INGREDIENTS by name (with allergens from mapping)
     for (const ing of NEW_INGREDIENTS) {
+      const allergens = ALLERGENS_BY_NAME[ing.name] ?? [];
       await tx
         .insert(ingredients)
-        .values({ name: ing.name, category: ing.category, baseUnit: ing.baseUnit })
+        .values({ name: ing.name, category: ing.category, baseUnit: ing.baseUnit, allergens })
         .onConflictDoUpdate({
           target: ingredients.name,
-          set: { category: ing.category, baseUnit: ing.baseUnit },
+          set: { category: ing.category, baseUnit: ing.baseUnit, allergens },
         });
+    }
+    // 1b) update allergens on existing ingredients by name (no category/baseUnit clobber)
+    for (const [name, allergens] of Object.entries(ALLERGENS_BY_NAME)) {
+      await tx
+        .update(ingredients)
+        .set({ allergens })
+        .where(eq(ingredients.name, name));
     }
 
     // 2) re-read ids (existing + just-upserted)

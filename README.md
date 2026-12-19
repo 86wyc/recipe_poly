@@ -48,7 +48,7 @@ recipe_poly/
 │   ├── FRONTEND.md
 │   ├── RECOMMENDATION_ENGINE.md
 │   └── SYNC_DAEMON.md
-└── agent.md
+└── agent.md                # operational guide (incl. migration workflow)
 ```
 
 ## Prerequisites

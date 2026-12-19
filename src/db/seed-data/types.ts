@@ -1,4 +1,4 @@
-import type { StepDependencyNode } from '../schema';
+import type { StepDependencyNode, AllergenTag } from '../schema';
 
 /**
  * Seed authoring types.
@@ -16,6 +16,7 @@ export interface SeedIngredient {
   /** Nullable per schema: ingredients.category is varchar(100) with no NOT NULL */
   category: string | null;
   baseUnit: string;
+  allergens?: AllergenTag[];
 }
 
 export interface SeedRecipeIngredient {

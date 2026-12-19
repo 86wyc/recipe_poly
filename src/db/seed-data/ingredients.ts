@@ -50,4 +50,11 @@ export const NEW_INGREDIENTS: SeedIngredient[] = [
   { name: 'Curry Powder', category: 'Spices & Herbs', baseUnit: 'g' },
   { name: 'Chickpeas', category: 'Pantry', baseUnit: 'g' },
   { name: 'Rice', category: 'Pantry', baseUnit: 'g' },
+  // 6 new substitute ingredients (allergen mapping in allergens.ts; empty tags)
+  { name: 'Oat Milk', category: 'Dairy Alternatives', baseUnit: 'ml' },
+  { name: 'Coconut Cream', category: 'Dairy Alternatives', baseUnit: 'ml' },
+  { name: 'Flax Egg', category: 'Dairy & Eggs', baseUnit: 'piece' },
+  { name: 'GF Flour', category: 'Baking', baseUnit: 'g' },
+  { name: 'Coconut Aminos', category: 'Condiments', baseUnit: 'ml' },
+  { name: 'Nutritional Yeast', category: 'Pantry', baseUnit: 'g' },
 ];

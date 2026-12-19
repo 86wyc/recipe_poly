@@ -62,9 +62,10 @@ recipe_poly/
 ## 6. Database Schema Summary
 - `recipes` — Master dish, JSONB step DAG, temp in Celsius.
 - `recipe_variants` — `base_recipe_id` + unique `variant_recipe_id`.
-- `ingredients` — Normalized ingredient catalog.
-- `recipe_ingredients` — Quantity stored at `base_servings = 1`.
-- `ingredient_substitutions` — Ratio + dietary tags (GIN indexed).
+- `ingredients` — Normalized ingredient catalog; `allergens text[]` from the fixed 11-value set (`milk, egg, wheat, gluten, soy, peanut, tree_nut, fish, shellfish, sesame, mustard`), GIN indexed, CHECK-constrained. Coconut is not `tree_nut`.
+- `recipe_ingredients` — `quantity_base` is **per serving**; `recipes.base_servings` is the real yield. UI scaling = `quantity_base * servings`.
+- `ingredient_substitutions` — `conversion_ratio` (sub qty = original qty × ratio) + `dietary_tags` (GIN indexed); UNIQUE `(original_ingredient_id, substitute_ingredient_id)`.
+- Allergen set per recipe is derived at read time (union over `recipe_ingredients`); never stored on `recipes`.
 - `recipe_vectors` — 4D pgvector `[speed, minimalPrep, protein, lowCalorie]`, IVFFlat cosine index with `lists=1`.
 
 ## 7. API Contracts
@@ -102,9 +103,12 @@ recipe_poly/
 - Push to `main` → auto-deploy.
 - Root directory: `frontend`. Framework Preset: **Next.js**.
 
-### Database Migrations — Dual Strategy
-1. **Primary**: Local CLI migration via `DATABASE_URL="..." npx drizzle-kit push` using the **direct** connection string (port 5432).
-2. **Secondary / Fallback**: Generate SQL locally with `npx drizzle-kit generate`, then execute the SQL manually in Supabase SQL Editor.
+### Database Migrations — Generate, Review, Apply Manually
+1. **Generate**: `npm run db:generate` (drizzle-kit) writes `drizzle/000N_*.sql` + `drizzle/meta/000N_snapshot.json`. No DB contact.
+2. **Review**: inspect the generated SQL (commit gate — never apply unreviewed SQL).
+3. **Apply**: `psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f drizzle/000N_*.sql`. One transaction; aborts on first error.
+4. **Journal**: `drizzle.__drizzle_migrations` is NOT baselined (the `0000` schema was applied outside drizzle), so `drizzle-kit migrate` is not used and `db:migrate` is intentionally absent from `package.json`. Baseline repair is deferred to cleanup (item 6).
+5. Do NOT use `npx drizzle-kit push` (hung on the transaction pooler; see §8 stress point). Do NOT apply SQL through the Supabase SQL Editor (GUI step, bypasses the review gate).
 
 ### Sync Daemon
 - Runs locally, invoked manually: `python cli.py sync --file <path>` (with `--dry-run` or `--stub-services` for testing).
@@ -116,6 +120,7 @@ recipe_poly/
 - Typecheck backend: `npx tsc --noEmit`.
 - Typecheck frontend: `cd frontend && npx tsc --noEmit`.
 - Frontend build check: `cd frontend && npm run build`.
+- Seed (idempotent): `npm run seed` = dry-run plan (host/port/db, insert-vs-update per slug, sample total→per-serving); `npm run seed -- --apply --confirm-prod` writes (the `--confirm-prod` flag is required against `*.pooler.supabase.com`).
 
 ## 11. Handoff Protocol
 - Inter-AI messages use `[TARGET: <ROLE>]` markdown code blocks.
@@ -137,8 +142,8 @@ recipe_poly/
 
 ### P2 — Feature / Integration Gaps
 - Real ComfyUI + R2 integration not yet configured (daemon uses stubs).
-- `POST /api/substitutions` not yet integration tested with real data.
-- Seed data limited to 8 recipes.
+- `POST /api/substitutions` not yet integration tested with real data (0 substitution rows until item 5 commit 2).
+- Seed data now 21 recipes (15 seeded + 6 existing unchanged); allergen tags on 17 ingredients + 6 substitute ingredients.
 - No recipe variant creation endpoint.
 
 ## 13. Conventions & Rules

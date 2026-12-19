@@ -10,6 +10,8 @@ import {
   timestamp,
   jsonb,
   index,
+  unique,
+  check,
   customType,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
@@ -31,6 +33,26 @@ export const vector4 = customType<{ data: number[] }>({
     return value as number[];
   },
 });
+
+/**
+ * Fixed allergen tag set (single source for DB CHECK, seed, API, frontend).
+ * Gluten is separate from wheat: coeliac != wheat allergy.
+ * Coconut is NOT tree_nut (botanical, not a regulated tree-nut allergen).
+ */
+export const ALLERGEN_TAGS = [
+  'milk',
+  'egg',
+  'wheat',
+  'gluten',
+  'soy',
+  'peanut',
+  'tree_nut',
+  'fish',
+  'shellfish',
+  'sesame',
+  'mustard',
+] as const;
+export type AllergenTag = (typeof ALLERGEN_TAGS)[number];
 
 /**
  * Step Node Interface for Step Dependency Graph (JSONB)
@@ -62,10 +84,20 @@ export const ingredients = pgTable(
     name: varchar('name', { length: 255 }).notNull().unique(),
     category: varchar('category', { length: 100 }),
     baseUnit: varchar('base_unit', { length: 50 }).notNull(),
+    /**
+     * Allergen tags from ALLERGEN_TAGS (11-value set).
+     * Derived per recipe at read time (union over recipe_ingredients); never stored on recipes.
+     */
+    allergens: text('allergens').array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index('idx_ingredients_name').on(table.name),
+    index('idx_ingredients_allergens').using('gin', table.allergens),
+    check(
+      'ingredients_allergens_valid',
+      sql`${table.allergens} <@ ARRAY['milk','egg','wheat','gluten','soy','peanut','tree_nut','fish','shellfish','sesame','mustard']::text[]`,
+    ),
   ]
 );
 
@@ -79,6 +111,7 @@ export const ingredientSubstitutions = pgTable(
     substituteIngredientId: uuid('substitute_ingredient_id')
       .notNull()
       .references(() => ingredients.id, { onDelete: 'cascade' }),
+    /** Substitute quantity = original quantity * conversionRatio (ratio = sub/original) */
     conversionRatio: doublePrecision('conversion_ratio').notNull().default(1.0),
     dietaryTags: text('dietary_tags').array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -87,6 +120,10 @@ export const ingredientSubstitutions = pgTable(
     index('idx_substitutions_orig').on(table.originalIngredientId),
     index('idx_substitutions_sub').on(table.substituteIngredientId),
     index('idx_substitutions_tags').using('gin', table.dietaryTags),
+    unique('ingredient_substitutions_pair_unique').on(
+      table.originalIngredientId,
+      table.substituteIngredientId,
+    ),
   ]
 );
 

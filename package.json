@@ -5,7 +5,8 @@
     "dev": "tsx watch src/server.ts",
     "test:db": "tsx src/__test_connection.ts",
     "typecheck": "tsc --noEmit",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",

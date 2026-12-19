@@ -1,0 +1,4 @@
+ALTER TABLE "ingredients" ADD COLUMN "allergens" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+CREATE INDEX "idx_ingredients_allergens" ON "ingredients" USING gin ("allergens");--> statement-breakpoint
+ALTER TABLE "ingredient_substitutions" ADD CONSTRAINT "ingredient_substitutions_pair_unique" UNIQUE("original_ingredient_id","substitute_ingredient_id");--> statement-breakpoint
+ALTER TABLE "ingredients" ADD CONSTRAINT "ingredients_allergens_valid" CHECK ("ingredients"."allergens" <@ ARRAY['milk','egg','wheat','gluten','soy','peanut','tree_nut','fish','shellfish','sesame','mustard']::text[]);
