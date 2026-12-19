@@ -1,4 +1,4 @@
-import { eq, inArray, asc, aliasedTable, type SQL } from 'drizzle-orm';
+import { eq, inArray, asc, aliasedTable, and, sql, type SQL } from 'drizzle-orm';
 import { db } from '../connection';
 import {
   recipes,
@@ -8,6 +8,7 @@ import {
   recipeVectors,
   ingredientSubstitutions,
   type StepDependencyNode,
+  type AllergenTag,
 } from '../schema';
 import type { InferSelectModel } from 'drizzle-orm';
 import { uuidParam } from '../helpers/sql';
@@ -19,6 +20,8 @@ export interface RecipeWithDetails {
   recipe: RecipeRecord;
   ingredients: Array<{
     id: string;
+    /** ingredients.id — needed by the frontend to look up substitutions */
+    ingredientId: string;
     name: string;
     category: string | null;
     quantityBase: number;
@@ -26,8 +29,12 @@ export interface RecipeWithDetails {
     unit: string;
     notes: string | null;
     isOptional: boolean;
+    /** per-ingredient allergen tags (from ingredients.allergens) */
+    allergens: string[];
   }>;
   stepDependencyGraph: StepDependencyNode[];
+  /** Derived at read time: union of ingredient allergens; never stored on recipes */
+  allergens: string[];
   vector: RecipeVectorRecord | null;
   childVariants: Array<{ id: string; title: string; slug: string; variantType: string; notes: string | null }>;
   parentVariant: { id: string; title: string; slug: string; variantType: string; notes: string | null } | null;
@@ -54,6 +61,7 @@ export interface IngredientSubstitutionResult {
   originalIngredientName: string;
   substituteIngredientId: string;
   substituteIngredientName: string;
+  substituteAllergens: string[];
   conversionRatio: number;
   dietaryTags: string[];
 }
@@ -112,15 +120,23 @@ async function buildRecipeWithDetails(whereClause: SQL, targetServings: number):
   const [recipe] = await db.select().from(recipes).where(whereClause).limit(1);
   if (!recipe) return null;
 
+  const allergenRows = await db
+    .selectDistinct({ allergen: sql<string>`unnest(${ingredients.allergens})` })
+    .from(recipeIngredients)
+    .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
+    .where(eq(recipeIngredients.recipeId, uuidParam(recipe.id)));
+
   const [ingRows, vecRows, childRows, parentRows] = await Promise.all([
     db.select({
       id: recipeIngredients.id,
+      ingredientId: recipeIngredients.ingredientId,
       name: ingredients.name,
       category: ingredients.category,
       quantityBase: recipeIngredients.quantityBase,
       unit: recipeIngredients.unit,
       notes: recipeIngredients.notes,
       isOptional: recipeIngredients.isOptional,
+      allergens: ingredients.allergens,
     })
       .from(recipeIngredients)
       .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
@@ -143,6 +159,7 @@ async function buildRecipeWithDetails(whereClause: SQL, targetServings: number):
     recipe,
     ingredients: ingRows.map((i) => ({ ...i, scaledQuantity: i.quantityBase * targetServings })),
     stepDependencyGraph: recipe.stepDependencyGraph,
+    allergens: allergenRows.map((r) => r.allergen).sort(),
     vector: vecRows[0] ?? null,
     childVariants: childRows,
     parentVariant: parentRows[0] ?? null,
@@ -169,12 +186,14 @@ export async function getRecipesByIds(
   const ingRows = await db.select({
     recipeId: recipeIngredients.recipeId,
     id: recipeIngredients.id,
+    ingredientId: recipeIngredients.ingredientId,
     name: ingredients.name,
     category: ingredients.category,
     quantityBase: recipeIngredients.quantityBase,
     unit: recipeIngredients.unit,
     notes: recipeIngredients.notes,
     isOptional: recipeIngredients.isOptional,
+    allergens: ingredients.allergens,
   })
     .from(recipeIngredients)
     .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
@@ -197,6 +216,16 @@ export async function getRecipesByIds(
     .innerJoin(recipes, eq(recipeVariants.variantRecipeId, recipes.id))
     .where(inArray(recipeVariants.baseRecipeId, ids))
     .orderBy(asc(recipes.title));
+
+  // 5b) allergens for ALL recipes (derived, union of ingredient tags)
+  const allergenRows = await db
+    .selectDistinct({
+      recipeId: recipeIngredients.recipeId,
+      allergen: sql<string>`unnest(${ingredients.allergens})`,
+    })
+    .from(recipeIngredients)
+    .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
+    .where(inArray(recipeIngredients.recipeId, ids));
 
   // 5) parent variant for ALL recipes
   const parentRows = await db.select({
@@ -226,10 +255,16 @@ export async function getRecipesByIds(
     childByRecipe.get(k)!.push(r);
   }
   const parentByRecipe = new Map(parentRows.map((p) => [p.variantRecipeId, p]));
+  const allergensByRecipe = new Map<string, string[]>();
+  for (const a of allergenRows) {
+    if (!allergensByRecipe.has(a.recipeId)) allergensByRecipe.set(a.recipeId, []);
+    allergensByRecipe.get(a.recipeId)!.push(a.allergen);
+  }
 
   return recipeRows.map((recipe) => {
     const ings = (ingByRecipe.get(recipe.id) ?? []).map((i) => ({
       id: i.id,
+      ingredientId: i.ingredientId,
       name: i.name,
       category: i.category,
       quantityBase: i.quantityBase,
@@ -237,6 +272,7 @@ export async function getRecipesByIds(
       unit: i.unit,
       notes: i.notes,
       isOptional: i.isOptional,
+      allergens: i.allergens,
     }));
     const kids = (childByRecipe.get(recipe.id) ?? []).map((c) => ({
       id: c.id, title: c.title, slug: c.slug, variantType: c.variantType, notes: c.notes,
@@ -246,6 +282,7 @@ export async function getRecipesByIds(
       recipe,
       ingredients: ings,
       stepDependencyGraph: recipe.stepDependencyGraph,
+      allergens: (allergensByRecipe.get(recipe.id) ?? []).sort(),
       vector: vecByRecipe.get(recipe.id) ?? null,
       childVariants: kids,
       parentVariant: parent
@@ -269,7 +306,10 @@ export async function getRecipeBySlug(slug: string, targetServings: number = 1):
   return buildRecipeWithDetails(eq(recipes.slug, slug), targetServings);
 }
 
-export async function getIngredientSubstitutions(ingredientIds: string[]): Promise<IngredientSubstitutionResult[]> {
+export async function getIngredientSubstitutions(
+  ingredientIds: string[],
+  avoidAllergens: AllergenTag[] = [],
+): Promise<IngredientSubstitutionResult[]> {
   if (ingredientIds.length === 0) return [];
   const o = aliasedTable(ingredients, 'original_ingredients');
   const s = aliasedTable(ingredients, 'substitute_ingredients');
@@ -278,13 +318,21 @@ export async function getIngredientSubstitutions(ingredientIds: string[]): Promi
     originalIngredientName: o.name,
     substituteIngredientId: ingredientSubstitutions.substituteIngredientId,
     substituteIngredientName: s.name,
+    substituteAllergens: s.allergens,
     conversionRatio: ingredientSubstitutions.conversionRatio,
     dietaryTags: ingredientSubstitutions.dietaryTags,
   })
     .from(ingredientSubstitutions)
     .innerJoin(o, eq(ingredientSubstitutions.originalIngredientId, o.id))
     .innerJoin(s, eq(ingredientSubstitutions.substituteIngredientId, s.id))
-    .where(inArray(ingredientSubstitutions.originalIngredientId, ingredientIds));
+    .where(
+      avoidAllergens.length
+        ? and(
+            inArray(ingredientSubstitutions.originalIngredientId, ingredientIds),
+            sql`NOT (${s.allergens} && ARRAY[${sql.join(avoidAllergens.map((a) => sql`${a}`), sql`, `)}]::text[])`,
+          )
+        : inArray(ingredientSubstitutions.originalIngredientId, ingredientIds),
+    );
 }
 
 export async function createRecipe(input: CreateRecipeInput): Promise<string> {

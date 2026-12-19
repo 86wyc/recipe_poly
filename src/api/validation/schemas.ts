@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALLERGEN_TAGS } from '../../db/schema';
 
 // ============================================================================
 // Step Dependency Node Schema (snake_case per src/db/schema.ts)
@@ -84,6 +85,7 @@ export const RecommendationInputSchema = z.object({
 
 export const SubstitutionInputSchema = z.object({
   ingredientIds: z.array(z.string().uuid()).min(1),
+  avoidAllergens: z.array(z.enum(ALLERGEN_TAGS)).optional(),
 });
 
 // ============================================================================

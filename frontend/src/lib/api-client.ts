@@ -36,12 +36,14 @@ export interface RecipeRecord {
 
 export interface RecipeIngredient {
   id: string; // recipe_ingredients.id (join table ID)
+  ingredientId: string; // ingredients.id — for substitution lookups
   name: string;
   category: string | null;
   quantityBase: number;
   unit: string;
   notes: string | null;
   isOptional: boolean;
+  allergens: string[];
   scaledQuantity: number;
 }
 
@@ -63,6 +65,7 @@ export interface RecipeWithDetails {
   recipe: RecipeRecord;
   ingredients: RecipeIngredient[];
   stepDependencyGraph: StepDependencyNode[];
+  allergens: string[];
   vector: RecipeVector | null;
   childVariants: RecipeVariantSummary[];
   parentVariant: RecipeVariantSummary | null;
@@ -87,6 +90,7 @@ export interface IngredientSubstitutionResult {
   originalIngredientName: string;
   substituteIngredientId: string;
   substituteIngredientName: string;
+  substituteAllergens: string[];
   conversionRatio: number;
   dietaryTags: string[];
 }
@@ -148,10 +152,11 @@ export async function getRecommendations(
 
 export async function getSubstitutions(
   ingredientIds: string[],
+  avoidAllergens?: string[],
 ): Promise<IngredientSubstitutionResult[]> {
   return request<IngredientSubstitutionResult[]>('/substitutions', {
     method: 'POST',
-    body: JSON.stringify({ ingredientIds }),
+    body: JSON.stringify({ ingredientIds, avoidAllergens }),
   });
 }
 

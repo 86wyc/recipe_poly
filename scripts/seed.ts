@@ -18,10 +18,12 @@ import {
   ingredients,
   recipeIngredients,
   recipeVectors,
+  ingredientSubstitutions,
 } from '../src/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { SEED_RECIPES, NEW_INGREDIENTS } from '../src/db/seed-data';
 import { ALLERGENS_BY_NAME } from '../src/db/seed-data/allergens';
+import { SEED_SUBSTITUTIONS } from '../src/db/seed-data/substitutions';
 import { StepDependencyNodeSchema } from '../src/api/validation/schemas';
 import {
   validateStepDependencyGraph,
@@ -110,7 +112,23 @@ async function main() {
   }).from(recipes);
   const existingBySlug = new Map(existingRecipes.map((r) => [r.slug, r]));
 
+  // substitution guard: both sides must resolve to known ingredients
+  const subMissing = SEED_SUBSTITUTIONS.filter(
+    (x) => !existingNames.has(x.original) && !newNames.has(x.original)
+      || !existingNames.has(x.substitute) && !newNames.has(x.substitute),
+  );
+  if (subMissing.length) {
+    console.error('SUBSTITUTIONS reference unknown ingredients: ' + JSON.stringify(subMissing));
+    process.exit(1);
+  }
+  const existingSubs = await db.select({
+    o: ingredientSubstitutions.originalIngredientId,
+    s: ingredientSubstitutions.substituteIngredientId,
+  }).from(ingredientSubstitutions);
+  const existingPairs = new Set(existingSubs.map((x) => `${x.o}|${x.s}`));
+
   console.log(`ALLERGEN TAG UPDATES: ${Object.keys(ALLERGENS_BY_NAME).length} ingredient names`);
+  console.log(`SUBSTITUTION ROWS: ${SEED_SUBSTITUTIONS.length}`);
   console.log(`EXISTING RECIPE SLUGS (${existingRecipes.length}): ${JSON.stringify([...existingBySlug.keys()].sort())}`);
   console.log(`SEED TARGETS (${SEED_RECIPES.length}):`);
   for (const r of SEED_RECIPES) {
@@ -123,6 +141,15 @@ async function main() {
       `  ${kind.padEnd(26)} ${r.slug.padEnd(30)} base ${baseInfo.padEnd(10)} ` +
       `sample: ${sample.name} ${sample.quantityTotal}${sample.unit} -> ${per}${sample.unit}/serving`,
     );
+  }
+
+  // substitution plan (insert vs update by (original, substitute) pair; resolve ids by name)
+  const nameToId = new Map(existingIngs.map((i) => [i.name, i.id]));
+  for (const x of SEED_SUBSTITUTIONS) {
+    const oid = nameToId.get(x.original);
+    const sid = nameToId.get(x.substitute);
+    const kind = oid && sid && existingPairs.has(`${oid}|${sid}`) ? 'UPDATE' : 'INSERT';
+    console.log(`  ${kind.padEnd(8)} substitution ${x.original} -> ${x.substitute} (x${x.conversionRatio})`);
   }
 
   if (!APPLY) {
@@ -211,6 +238,30 @@ async function main() {
         .onConflictDoUpdate({
           target: recipeVectors.recipeId,
           set: { attributeVector: r.attributeVector, updatedAt: new Date() },
+        });
+    }
+
+    // 4) upsert substitutions on the (original, substitute) unique pair
+    for (const x of SEED_SUBSTITUTIONS) {
+      const oid = idByName.get(x.original);
+      const sid = idByName.get(x.substitute);
+      if (!oid || !sid) {
+        throw new Error(`[seed] substitution references unknown ingredient: ${x.original} -> ${x.substitute}`);
+      }
+      await tx
+        .insert(ingredientSubstitutions)
+        .values({
+          originalIngredientId: oid,
+          substituteIngredientId: sid,
+          conversionRatio: x.conversionRatio,
+          dietaryTags: x.dietaryTags,
+        })
+        .onConflictDoUpdate({
+          target: [
+            ingredientSubstitutions.originalIngredientId,
+            ingredientSubstitutions.substituteIngredientId,
+          ],
+          set: { conversionRatio: x.conversionRatio, dietaryTags: x.dietaryTags },
         });
     }
   });

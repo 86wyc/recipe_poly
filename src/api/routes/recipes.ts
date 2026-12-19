@@ -109,7 +109,7 @@ recommendationRouter.post('/recommendations', async (c) => {
 
 recommendationRouter.post('/substitutions', async (c) => {
   const body = SubstitutionInputSchema.parse(await c.req.json());
-  const substitutions = await getIngredientSubstitutions(body.ingredientIds);
+  const substitutions = await getIngredientSubstitutions(body.ingredientIds, body.avoidAllergens);
 
   return c.json({ success: true, data: substitutions });
 });
