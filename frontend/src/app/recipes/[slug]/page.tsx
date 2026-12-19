@@ -10,6 +10,12 @@ import {
 } from '@/lib/api-client';
 import { MermaidChart } from '@/components/MermaidChart';
 import { StepCard } from '@/components/StepCard';
+import { AllergyToggles } from '@/components/AllergyToggles';
+import { SwapSuggestion } from '@/components/SwapSuggestion';
+import { containsLine, avoidedIngredients, recipeAllergens } from '@/lib/allergy';
+import { getAllergenLabel } from '@/lib/allergen-label';
+import { getSubstitutions, type IngredientSubstitutionResult } from '@/lib/api-client';
+import type { AllergenTag } from '@/lib/allergens';
 
 function buildMermaidChart(steps: StepDependencyNode[]): string {
   if (!steps.length) return 'graph TD\n  A[No steps]';
@@ -36,6 +42,9 @@ export default function RecipeDetailPage() {
   const [recipe, setRecipe] = useState<RecipeWithDetails | null>(null);
   const [servings, setServings] = useState(1);
   const [servingsTouched, setServingsTouched] = useState(false);
+  const [avoid, setAvoid] = useState<AllergenTag[]>([]);
+  const [swaps, setSwaps] = useState<IngredientSubstitutionResult[]>([]);
+  const [swapError, setSwapError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +69,19 @@ export default function RecipeDetailPage() {
   useEffect(() => {
     fetchRecipe();
   }, [fetchRecipe]);
+
+  // Look up swaps for every ingredient carrying an avoided allergen.
+  useEffect(() => {
+    setSwapError(false);
+    if (!recipe || avoid.length === 0) { setSwaps([]); return; }
+    const ids = avoidedIngredients(recipe.ingredients, avoid).map((i) => i.ingredientId);
+    if (ids.length === 0) { setSwaps([]); return; }
+    let cancelled = false;
+    getSubstitutions(ids, avoid)
+      .then((r) => { if (!cancelled) setSwaps(r); })
+      .catch(() => { if (!cancelled) { setSwaps([]); setSwapError(true); } });
+    return () => { cancelled = true; };
+  }, [recipe, avoid]);
 
   const handleServingsChange = (newServings: number) => {
     if (newServings > 0) {
@@ -125,19 +147,40 @@ export default function RecipeDetailPage() {
           </div>
 
           <h2 className="text-xl font-semibold text-stone-900 mb-4">Ingredients</h2>
+          <p className="text-sm text-stone-600 mb-2">
+            {containsLine(recipeAllergens(recipe), getAllergenLabel())}
+          </p>
+          <AllergyToggles avoid={avoid} onChange={setAvoid} />
           <ul className="space-y-2 mb-8">
             {ingredients.map((ing) => {
               // Client-side scaling — instant update, no API call
               const scaled = Math.round(ing.quantityBase * servings * 100) / 100;
+              const isAvoided = ing.allergens.some((a) => avoid.includes(a as AllergenTag));
+              const swap = swaps.find((s) => s.originalIngredientId === ing.ingredientId);
               return (
-                <li key={ing.id} className="flex justify-between text-stone-700">
-                  <span>
-                    {ing.isOptional && <span className="text-stone-400">(optional) </span>}
-                    {ing.name}
-                  </span>
-                  <span className="font-medium">
-                    {scaled} {ing.unit}
-                  </span>
+                <li key={ing.id} className="text-stone-700">
+                  <div className="flex justify-between">
+                    <span>
+                      {ing.isOptional && <span className="text-stone-400">(optional) </span>}
+                      {ing.name}
+                      {ing.allergens.length > 0 && (
+                        <span className={`ml-2 text-xs ${isAvoided ? 'text-red-600 font-medium' : 'text-stone-600'}`}>
+                          [{ing.allergens.join(', ')}]
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-medium">
+                      {scaled} {ing.unit}
+                    </span>
+                  </div>
+                  {isAvoided && (
+                    <SwapSuggestion
+                      ingredient={ing}
+                      swap={swap}
+                      servings={servings}
+                      lookupError={swapError}
+                    />
+                  )}
                 </li>
               );
             })}
