@@ -35,6 +35,7 @@ export default function RecipeDetailPage() {
 
   const [recipe, setRecipe] = useState<RecipeWithDetails | null>(null);
   const [servings, setServings] = useState(1);
+  const [servingsTouched, setServingsTouched] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,13 +46,16 @@ export default function RecipeDetailPage() {
     try {
       const data = await getRecipeBySlug(slug, 1);
       setRecipe(data);
+      if (!servingsTouched) {
+        setServings(data.recipe.baseServings);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load recipe');
       setRecipe(null);
     } finally {
       setLoading(false);
     }
-  }, [slug]);
+  }, [slug, servingsTouched]);
 
   useEffect(() => {
     fetchRecipe();
@@ -59,6 +63,7 @@ export default function RecipeDetailPage() {
 
   const handleServingsChange = (newServings: number) => {
     if (newServings > 0) {
+      setServingsTouched(true);
       setServings(newServings);
     }
   };

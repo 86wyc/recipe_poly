@@ -62,7 +62,7 @@ export interface IngredientSubstitutionResult {
 // Validation
 // ============================================================================
 
-function validateStepDependencyGraph(graph: StepDependencyNode[]): void {
+export function validateStepDependencyGraph(graph: StepDependencyNode[]): void {
   if (!Array.isArray(graph)) throw new Error('[Recipe] stepDependencyGraph must be an array');
   const stepIds = new Set<string>();
   for (const node of graph) {
@@ -96,7 +96,7 @@ function validateStepDependencyGraph(graph: StepDependencyNode[]): void {
   for (const node of graph) if (hasCycle(node.step_id)) throw new Error('[Recipe] cycle detected');
 }
 
-function validateAttributeVector(v: number[]): void {
+export function validateAttributeVector(v: number[]): void {
   if (v.length !== 4) throw new Error(`[Recipe] attributeVector must be 4D, got ${v.length}`);
   for (const x of v) {
     if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error(`[Recipe] non-finite vector value ${x}`);
