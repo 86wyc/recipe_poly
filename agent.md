@@ -129,11 +129,10 @@ recipe_poly/
 
 ## 12. Known Issues / Open Work
 
-### P0 — Critical Blocker
-- **Intermittent 500 on `POST /api/recommendations`** under certain slider inputs.
-  - Symptom: `Failed query: select "recipe_id", "attribute_vector", "updated_at" from "recipe_vectors" where "recipe_vectors"."recipe_id" = $1::uuid limit $2 params: <uuid>,1`
-  - Hypothesis: N+1 hydration in `buildRecipeWithDetails` during serverless execution causes pool starvation under `max: 1`. Each recommendation call triggers ~25 round-trips (5 queries × 5 recipes) through a single connection.
-  - Fix direction: Batch relation queries using `inArray`, then group in memory. Reduce to ~5 round-trips per request.
+### P0 — Open Investigation
+- **Intermittent 500 / 10s+ latency on `POST /api/recommendations`** under certain slider inputs.
+  - Symptom: `Failed query: select "recipe_id", "attribute_vector", "updated_at" from "recipe_vectors" ...` under serverless execution.
+  - Status: the N+1 hydration was fixed by batch hydration (`getRecipesByIds`, ~5 queries per request instead of per-recipe). The remaining suspect is the Vercel `DATABASE_URL` pooler port (session 5432 vs transaction 6543) and is **unverified**. See `docs/API.md` Known issue.
 
 ### P1 — Performance Tuning
 - **Recommendation latency 10+ seconds** under certain inputs.

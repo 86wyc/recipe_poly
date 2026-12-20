@@ -32,7 +32,15 @@ api.route('/', recommendationRouter);
 app.route('/api', api);
 app.route('/', api);
 
+// Debug endpoint: dev only. In production it returns 404 so the DB host and
+// pooler mode are not exposed publicly.
 app.get('/api/debug-env', (c) => {
+  if (process.env.NODE_ENV === 'production') {
+    return c.json(
+      { success: false, error: { message: 'Route not found: GET /api/debug-env' } },
+      404,
+    );
+  }
   const url = process.env.DATABASE_URL;
   if (!url) return c.json({ hasDatabaseUrl: false });
   const host = new URL(url).host;
