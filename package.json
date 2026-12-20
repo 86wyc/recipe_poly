@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "test:db": "tsx src/__test_connection.ts",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "db:generate": "drizzle-kit generate"
