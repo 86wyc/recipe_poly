@@ -44,19 +44,11 @@ Supabase project: `pqspkbpfvbiciyhfhczz`, region `ap-southeast-2`.
 |---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | `https://recipe-poly.vercel.app/api` |
 
-## Database Migrations — Dual Strategy
-
-1. **Primary (local CLI)**:
-   ```bash
-   DATABASE_URL="postgres://…:5432/…" npx drizzle-kit push
-   ```
-   Uses the **direct** connection string.
-
-2. **Fallback (SQL Editor)**:
-   ```bash
-   npx drizzle-kit generate
-   ```
-   Paste generated SQL into Supabase SQL Editor and execute.
+## Database Migrations — Generate, Review, Apply Manually
+1. **Generate**: `npm run db:generate` (drizzle-kit) writes `drizzle/000N_*.sql` + `drizzle/meta/000N_snapshot.json`. No DB contact.
+2. **Review**: inspect the generated SQL.
+3. **Apply**: `psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f drizzle/000N_*.sql`.
+4. `drizzle-kit migrate` is not used (`drizzle.__drizzle_migrations` is not baselined); `db:migrate` is absent from `package.json`. Do not use `drizzle-kit push` or the Supabase SQL Editor.
 
 ## Sync Daemon
 

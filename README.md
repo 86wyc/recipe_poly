@@ -56,7 +56,7 @@ recipe_poly/
 - **Backend**: Node.js 24, Supabase account (PostgreSQL 16 + pgvector), Vercel account.
 - **Frontend**: Node.js 24.
 - **Sync Daemon**: Pop!_OS (Linux), Python 3.12, Ollama (`llama3:8b-instruct-q8_0`), ComfyUI + FLUX.1-schnell, ImageMagick.
-- **Cloud**: Cloudflare R2 (planned, not yet wired).
+- **Cloud**: Cloudflare R2 (configured, unused — no objects uploaded yet).
 
 ## Setup
 
@@ -66,7 +66,8 @@ recipe_poly/
 npm install
 cp .env.example .env
 # Fill in DATABASE_URL (port 5432), DATABASE_URL_POOLED (port 6543), ALLOWED_ORIGINS
-npx drizzle-kit push          # apply schema via direct connection
+# Apply schema: npm run db:generate, review drizzle/000N_*.sql, then:
+# psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f drizzle/000N_*.sql
 npm run dev                   # tsx watch src/server.ts — port 3000
 ```
 
@@ -125,7 +126,7 @@ python cli.py sync --file <path>   # add --dry-run or --stub-services for testin
 
 - **Backend (`recipe-poly`)**: push to `main` → auto-deploy. Root `./`, Framework **Other**, no build/output command. `vercel.json` rewrites `/api/*` to `api/[...path].ts`.
 - **Frontend (`recipe-poly-one`)**: push to `main` → auto-deploy. Root `frontend`, Framework **Next.js**.
-- **Database migrations**: dual strategy — primary `npx drizzle-kit push` on direct 5432, fallback `npx drizzle-kit generate` + manual run in Supabase SQL Editor.
+- **Database migrations**: generate (`npm run db:generate`) → review → apply with `psql --single-transaction -v ON_ERROR_STOP=1`. `drizzle-kit migrate` is not used (journal not baselined); no `db:migrate` script, no `drizzle-kit push`, no SQL Editor.
 
 ## Documentation
 

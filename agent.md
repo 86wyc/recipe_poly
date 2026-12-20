@@ -25,7 +25,7 @@ Architecture pipeline: Local Admin Studio (Ollama + ComfyUI) → Python Sync Dae
 | Frontend | Next.js 16 (App Router, TS, Tailwind, Mermaid) | Vercel — `https://recipe-poly-one.vercel.app` |
 | Backend API | Hono (Node.js 24 serverless) | Vercel — `https://recipe-poly.vercel.app` |
 | Database | PostgreSQL 16 + pgvector | Supabase free tier (project `pqspkbpfvbiciyhfhczz`, region `ap-southeast-2`) |
-| Object Storage | Cloudflare R2 (planned, not yet wired) | — |
+| Object Storage | Cloudflare R2 (configured, unused — no objects uploaded yet) | — |
 | Sync Daemon | Python 3.12 CLI (Typer, httpx, aioboto3, Pillow, structlog) | Local Pop!_OS (RTX 5070 Ti) |
 | Local AI | Ollama (`llama3:8b-instruct-q8_0`), ComfyUI + FLUX.1-schnell | Local |
 
@@ -141,7 +141,7 @@ recipe_poly/
   - Fix direction: Combine with P0 batching. Consider serverless in-memory LRU cache (short TTL) for hydration step.
 
 ### P2 — Feature / Integration Gaps
-- Real ComfyUI + R2 integration not yet configured (daemon uses stubs).
+- ComfyUI + R2 integration wired in code but not yet exercised end-to-end (R2 empty, ComfyUI service not running); daemon uses stubs.
 - `POST /api/substitutions` not yet integration tested with real data (0 substitution rows until item 5 commit 2).
 - Seed data now 21 recipes (15 seeded + 6 existing unchanged); allergen tags on 17 ingredients + 6 substitute ingredients.
 - No recipe variant creation endpoint.

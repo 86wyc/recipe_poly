@@ -34,7 +34,7 @@ python cli.py sync --file <path> --stub-services
 3. **PNG → WebP**
    Pillow converts PNG to WebP.
 
-4. **Cloudflare R2 Upload** *(planned, not yet wired)*
+4. **Cloudflare R2 Upload** *(configured, unused — no objects uploaded yet)*
    Upload WebP to `recipes/{recipe_id}.webp`. Returns public URL.
 
 5. **Hono API Ingestion**
@@ -62,5 +62,5 @@ python cli.py sync --file <path> --stub-services
 
 ## Known Gaps
 
-- Real ComfyUI + R2 integration is **not yet configured**; daemon runs with stubs by default.
+- ComfyUI + R2 integration is wired in code but not yet exercised end-to-end (R2 empty, ComfyUI service not running); daemon runs with stubs by default.
 - Only verified against `--stub-services` runs.
