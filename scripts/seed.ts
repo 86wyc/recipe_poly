@@ -23,6 +23,7 @@ import {
 import { eq, inArray } from 'drizzle-orm';
 import { SEED_RECIPES, NEW_INGREDIENTS } from '../src/db/seed-data';
 import { ALLERGENS_BY_NAME } from '../src/db/seed-data/allergens';
+import { CATEGORY_BY_NAME } from '../src/db/seed-data/categories';
 import { SEED_SUBSTITUTIONS } from '../src/db/seed-data/substitutions';
 import { StepDependencyNodeSchema } from '../src/api/validation/schemas';
 import {
@@ -128,6 +129,7 @@ async function main() {
   const existingPairs = new Set(existingSubs.map((x) => `${x.o}|${x.s}`));
 
   console.log(`ALLERGEN TAG UPDATES: ${Object.keys(ALLERGENS_BY_NAME).length} ingredient names`);
+  console.log(`CATEGORY UPDATES: ${Object.keys(CATEGORY_BY_NAME).length} ingredient names`);
   console.log(`SUBSTITUTION ROWS: ${SEED_SUBSTITUTIONS.length}`);
   console.log(`EXISTING RECIPE SLUGS (${existingRecipes.length}): ${JSON.stringify([...existingBySlug.keys()].sort())}`);
   console.log(`SEED TARGETS (${SEED_RECIPES.length}):`);
@@ -171,11 +173,17 @@ async function main() {
           set: { category: ing.category, baseUnit: ing.baseUnit, allergens },
         });
     }
-    // 1b) update allergens on existing ingredients by name (no category/baseUnit clobber)
+    // 1b) update allergens + canonical category on existing ingredients by name
     for (const [name, allergens] of Object.entries(ALLERGENS_BY_NAME)) {
       await tx
         .update(ingredients)
         .set({ allergens })
+        .where(eq(ingredients.name, name));
+    }
+    for (const [name, category] of Object.entries(CATEGORY_BY_NAME)) {
+      await tx
+        .update(ingredients)
+        .set({ category })
         .where(eq(ingredients.name, name));
     }
 
