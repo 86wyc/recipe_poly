@@ -13,6 +13,12 @@ export interface CardRecipe {
   ingredientCount: number;
 }
 
+function matchLabel(score: number): string | null {
+  if (score >= 0.95) return 'Best match';
+  if (score >= 0.85) return 'Good match';
+  return null;
+}
+
 function getDietaryTags(attributeVector: number[] | null | undefined): string[] {
   if (!attributeVector) return [];
   const tags: string[] = [];
@@ -54,9 +60,9 @@ export function RecipeCard({
           <h2 className="text-lg font-semibold text-stone-900 leading-tight">
             {recipe.title}
           </h2>
-          {similarityScore !== undefined && (
+          {similarityScore !== undefined && matchLabel(similarityScore) !== null && (
             <span className="ml-2 px-2 py-1 bg-stone-900 text-white text-xs rounded-full whitespace-nowrap">
-              {Math.round(similarityScore * 100)}% match
+              {matchLabel(similarityScore)}
             </span>
           )}
         </div>
