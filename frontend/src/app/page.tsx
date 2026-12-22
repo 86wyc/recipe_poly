@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useDebounce } from '@/lib/useDebounce';
 import {
   getRecommendations,
   calculateEffectiveVector,
@@ -8,18 +10,6 @@ import {
 } from '@/lib/api-client';
 import { RecipeCard } from '@/components/RecipeCard';
 import { SliderControl } from '@/components/SliderControl';
-
-// Lightweight custom debounce hook
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-
-  return debouncedValue;
-}
 
 const DEFAULT_VECTOR: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
 
@@ -105,6 +95,9 @@ export default function HomePage() {
         <p className="text-stone-600 mb-6">
           Adjust the sliders to find recipes that match your preferences.
         </p>
+        <Link href="/recipes" className="inline-block mb-6 text-sm text-stone-700 underline hover:text-stone-900">
+          Browse all recipes →
+        </Link>
 
         {/* Preset Macros */}
         <div className="flex flex-wrap gap-2 mb-6">
@@ -248,7 +241,15 @@ export default function HomePage() {
             </div>
           )}
           {results.map((item) => (
-            <RecipeCard key={item.recipeId} result={item} />
+            <RecipeCard
+              key={item.recipeId}
+              recipe={{
+                ...item.recipe.recipe,
+                attributeVector: item.recipe.vector?.attributeVector ?? null,
+                ingredientCount: item.recipe.ingredients.length,
+              }}
+              similarityScore={item.similarityScore}
+            />
           ))}
         </div>
       </div>

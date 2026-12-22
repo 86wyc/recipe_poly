@@ -83,6 +83,13 @@ export const RecommendationInputSchema = z.object({
 // Substitution Input Schema (POST /api/substitutions)
 // ============================================================================
 
+export const ListRecipesQuerySchema = z.object({
+  q: z.string().max(100).optional(),
+  allergen: z.array(z.enum(ALLERGEN_TAGS)).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
 export const SubstitutionInputSchema = z.object({
   ingredientIds: z.array(z.string().uuid()).min(1),
   avoidAllergens: z.array(z.enum(ALLERGEN_TAGS)).optional(),

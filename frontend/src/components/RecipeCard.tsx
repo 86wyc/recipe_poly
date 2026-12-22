@@ -1,9 +1,19 @@
 'use client';
 
 import Image from 'next/image';
-import type { RecommendationResult } from '@/lib/api-client';
 
-function getDietaryTags(attributeVector: number[] | undefined): string[] {
+export interface CardRecipe {
+  title: string;
+  slug: string;
+  description: string | null;
+  heroImageUrl: string | null;
+  totalTimeMinutes: number;
+  caloriesPerServing: number | null;
+  attributeVector: number[] | null;
+  ingredientCount: number;
+}
+
+function getDietaryTags(attributeVector: number[] | null | undefined): string[] {
   if (!attributeVector) return [];
   const tags: string[] = [];
   const [speed, minimalPrep, protein, lowCalorie] = attributeVector;
@@ -14,20 +24,25 @@ function getDietaryTags(attributeVector: number[] | undefined): string[] {
   return tags;
 }
 
-export function RecipeCard({ result }: { result: RecommendationResult }) {
-  const { recipe, similarityScore } = result;
-  const tags = getDietaryTags(recipe.vector?.attributeVector);
+export function RecipeCard({
+  recipe,
+  similarityScore,
+}: {
+  recipe: CardRecipe;
+  similarityScore?: number;
+}) {
+  const tags = getDietaryTags(recipe.attributeVector);
 
   return (
     <a
-      href={`/recipes/${recipe.recipe.slug}`}
+      href={`/recipes/${recipe.slug}`}
       className="block bg-white rounded-lg shadow-sm border border-stone-200 overflow-hidden hover:shadow-md transition-shadow"
     >
-      {recipe.recipe.heroImageUrl && (
+      {recipe.heroImageUrl && (
         <div className="relative w-full h-48">
           <Image
-            src={recipe.recipe.heroImageUrl}
-            alt={recipe.recipe.title}
+            src={recipe.heroImageUrl}
+            alt={recipe.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover"
@@ -37,14 +52,15 @@ export function RecipeCard({ result }: { result: RecommendationResult }) {
       <div className="p-4">
         <div className="flex justify-between items-start mb-2">
           <h2 className="text-lg font-semibold text-stone-900 leading-tight">
-            {recipe.recipe.title}
+            {recipe.title}
           </h2>
-          <span className="ml-2 px-2 py-1 bg-stone-900 text-white text-xs rounded-full whitespace-nowrap">
-            {Math.round(similarityScore * 100)}% match
-          </span>
+          {similarityScore !== undefined && (
+            <span className="ml-2 px-2 py-1 bg-stone-900 text-white text-xs rounded-full whitespace-nowrap">
+              {Math.round(similarityScore * 100)}% match
+            </span>
+          )}
         </div>
 
-        {/* Dietary Tag Pills */}
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-2">
             {tags.map((tag) => (
@@ -59,14 +75,14 @@ export function RecipeCard({ result }: { result: RecommendationResult }) {
         )}
 
         <p className="text-sm text-stone-600 line-clamp-2 mb-3">
-          {recipe.recipe.description || 'No description available.'}
+          {recipe.description || 'No description available.'}
         </p>
         <div className="flex flex-wrap gap-2 text-xs text-stone-500">
-          <span>{recipe.recipe.totalTimeMinutes} min</span>
+          <span>{recipe.totalTimeMinutes} min</span>
           <span>•</span>
-          <span>{recipe.recipe.caloriesPerServing ?? '?'} kcal</span>
+          <span>{recipe.caloriesPerServing ?? '?'} kcal</span>
           <span>•</span>
-          <span>{recipe.ingredients.length} ingredients</span>
+          <span>{recipe.ingredientCount} ingredients</span>
         </div>
       </div>
     </a>

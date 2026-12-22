@@ -16,6 +16,118 @@ import { uuidParam } from '../helpers/sql';
 export type RecipeRecord = InferSelectModel<typeof recipes>;
 export type RecipeVectorRecord = InferSelectModel<typeof recipeVectors>;
 
+export interface RecipeListItem {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  heroImageUrl: string | null;
+  baseServings: number;
+  totalTimeMinutes: number;
+  caloriesPerServing: number | null;
+  proteinGrams: string | null;
+  allergens: string[];
+  attributeVector: [number, number, number, number] | null;
+  ingredientCount: number;
+}
+
+export interface ListRecipesParams {
+  q?: string;
+  avoidAllergens?: AllergenTag[];
+  page?: number;
+  limit?: number;
+}
+
+export async function listRecipes(params: ListRecipesParams): Promise<{
+  items: RecipeListItem[];
+  total: number;
+  page: number;
+  limit: number;
+}> {
+  const page = params.page ?? 1;
+  const limit = Math.min(params.limit ?? 12, 50);
+  const offset = (page - 1) * limit;
+  const q = params.q?.trim();
+  const pattern = q ? `%${q.replace(/[%_\\]/g, '\\$&')}%` : null;
+  const avoid = params.avoidAllergens ?? [];
+
+  const baseRows = await db
+    .select({
+      id: recipes.id,
+      title: recipes.title,
+      slug: recipes.slug,
+      description: recipes.description,
+      heroImageUrl: recipes.heroImageUrl,
+      baseServings: recipes.baseServings,
+      totalTimeMinutes: recipes.totalTimeMinutes,
+      caloriesPerServing: recipes.caloriesPerServing,
+      proteinGrams: recipes.proteinGrams,
+      attributeVector: recipeVectors.attributeVector,
+      total: sql<number>`count(*) over()`,
+    })
+    .from(recipes)
+    .leftJoin(recipeVectors, eq(recipeVectors.recipeId, recipes.id))
+    .where(and(
+      pattern ? sql`(${recipes.title} ILIKE ${pattern} OR ${recipes.description} ILIKE ${pattern})` : undefined,
+      avoid.length
+        ? sql`NOT EXISTS (
+            SELECT 1 FROM recipe_ingredients ri
+            JOIN ingredients i ON i.id = ri.ingredient_id
+            WHERE ri.recipe_id = ${recipes.id}
+              AND i.allergens && ARRAY[${sql.join(avoid.map((a) => sql`${a}`), sql`, `)}]::text[]
+          )`
+        : undefined,
+    ))
+    .orderBy(asc(recipes.title))
+    .limit(limit)
+    .offset(offset);
+
+  if (baseRows.length === 0) {
+    return { items: [], total: 0, page, limit };
+  }
+
+  const ids = baseRows.map((r) => r.id);
+
+  const allergenRows = await db
+    .selectDistinct({
+      recipeId: recipeIngredients.recipeId,
+      allergen: sql<string>`unnest(${ingredients.allergens})`,
+    })
+    .from(recipeIngredients)
+    .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
+    .where(inArray(recipeIngredients.recipeId, ids));
+  const allergensByRecipe = new Map<string, string[]>();
+  for (const a of allergenRows) {
+    if (!allergensByRecipe.has(a.recipeId)) allergensByRecipe.set(a.recipeId, []);
+    allergensByRecipe.get(a.recipeId)!.push(a.allergen);
+  }
+
+  const countRows = await db
+    .select({ recipeId: recipeIngredients.recipeId, n: sql<number>`count(*)::int` })
+    .from(recipeIngredients)
+    .where(inArray(recipeIngredients.recipeId, ids))
+    .groupBy(recipeIngredients.recipeId);
+  const countByRecipe = new Map(countRows.map((c) => [c.recipeId, c.n]));
+
+  const total = baseRows[0].total;
+  const items = baseRows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    slug: r.slug,
+    description: r.description,
+    heroImageUrl: r.heroImageUrl,
+    baseServings: r.baseServings,
+    totalTimeMinutes: r.totalTimeMinutes,
+    caloriesPerServing: r.caloriesPerServing,
+    proteinGrams: r.proteinGrams,
+    allergens: (allergensByRecipe.get(r.id) ?? []).sort(),
+    attributeVector: (r.attributeVector ?? null) as [number, number, number, number] | null,
+    ingredientCount: countByRecipe.get(r.id) ?? 0,
+  }));
+
+  return { items, total, page, limit };
+}
+
 export interface RecipeWithDetails {
   recipe: RecipeRecord;
   ingredients: Array<{

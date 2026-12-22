@@ -5,6 +5,7 @@ import {
   createRecipe,
   getIngredientSubstitutions,
   getRecipesByIds,
+  listRecipes,
   type RecipeWithDetails,
 } from '../../db/repositories/recipe.repository';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../../db/repositories/vector.repository';
 import {
   CreateRecipeInputSchema,
+  ListRecipesQuerySchema,
   RecommendationInputSchema,
   SubstitutionInputSchema,
 } from '../validation/schemas';
@@ -40,6 +42,37 @@ function parseUuid(id: string): string {
   }
   return id;
 }
+
+recipesRouter.get('/', async (c) => {
+  const parsed = ListRecipesQuerySchema.safeParse({
+    q: c.req.query('q'),
+    allergen: c.req.queries('allergen'),
+    page: c.req.query('page'),
+    limit: c.req.query('limit'),
+  });
+  if (!parsed.success) {
+    return c.json(
+      { success: false, error: { message: parsed.error.issues[0]?.message ?? 'Invalid query' } },
+      400,
+    );
+  }
+  const result = await listRecipes({
+    q: parsed.data.q,
+    avoidAllergens: parsed.data.allergen,
+    page: parsed.data.page,
+    limit: parsed.data.limit,
+  });
+  return c.json({
+    success: true,
+    data: {
+      items: result.items,
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
+      totalPages: Math.max(1, Math.ceil(result.total / result.limit)),
+    },
+  });
+});
 
 recipesRouter.get('/:id', async (c) => {
   const id = parseUuid(c.req.param('id'));

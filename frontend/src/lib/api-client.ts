@@ -61,6 +61,29 @@ export interface RecipeVariantSummary {
   notes: string | null;
 }
 
+export interface RecipeListItem {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  heroImageUrl: string | null;
+  baseServings: number;
+  totalTimeMinutes: number;
+  caloriesPerServing: number | null;
+  proteinGrams: string | null;
+  allergens: string[];
+  attributeVector: [number, number, number, number] | null;
+  ingredientCount: number;
+}
+
+export interface RecipeListResponse {
+  items: RecipeListItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface RecipeWithDetails {
   recipe: RecipeRecord;
   ingredients: RecipeIngredient[];
@@ -139,6 +162,21 @@ export async function getRecipeBySlug(
 ): Promise<RecipeWithDetails> {
   const query = servings ? `?servings=${servings}` : '';
   return request<RecipeWithDetails>(`/recipes/slug/${slug}${query}`);
+}
+
+export async function listRecipes(params: {
+  q?: string;
+  avoidAllergens?: string[];
+  page?: number;
+  limit?: number;
+} = {}): Promise<RecipeListResponse> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set('q', params.q);
+  if (params.avoidAllergens?.length) for (const a of params.avoidAllergens) qs.append('allergen', a);
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return request<RecipeListResponse>(`/recipes${suffix}`);
 }
 
 export async function getRecommendations(
