@@ -1,0 +1,29 @@
+%%{init: {"flowchart":{"htmlLabels":false,"wrappingWidth":320,"nodeSpacing":60,"rankSpacing":70},"themeVariables":{"fontSize":"16px"}}}%%
+%% Caption: Browser -> Next.js (Vercel) -> Hono API (Vercel) -> Supabase PostgreSQL 16 + pgvector (solid, live).
+%% Dashed: sync_daemon (Ollama + ComfyUI) is stubbed and not exercised end-to-end; Cloudflare R2 is
+%% configured but unused (no objects uploaded). Pooler port (session 5432 vs transaction 6543) is the
+%% unverified P0 suspect. R2 is a cloud service, not local — shown separately.
+flowchart TB
+    B["Browser"]
+
+    subgraph Vercel["Vercel"]
+        F["Next.js 16<br/>recipe-poly-one"]
+        H["Hono API<br/>recipe-poly"]
+    end
+
+    DB[("Supabase<br/>PostgreSQL 16 + pgvector")]
+
+    subgraph Local["Local Pop!_OS (not deployed)"]
+        D["sync_daemon<br/>Ollama + ComfyUI"]
+    end
+
+    R2["Cloudflare R2"]
+
+    B -->|HTTPS| F
+    F -->|API base URL| H
+    H -->|"pooler [VERIFY port]"| DB
+    D -.->|stub only| H
+    D -.->|planned, unused| R2
+
+    classDef off stroke-dasharray: 5 5,color:#666
+    class D,R2 off

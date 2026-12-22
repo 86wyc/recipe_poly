@@ -17,3 +17,6 @@ node_modules/
 .env*
 .env.*
 !.env.verify.example
+
+# generated diagram renders
+docs/diagrams/out/

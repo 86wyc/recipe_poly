@@ -1,0 +1,72 @@
+%%{init: {"flowchart":{"htmlLabels":false,"wrappingWidth":320,"nodeSpacing":60,"rankSpacing":70},"themeVariables":{"fontSize":"16px"}}}%%
+%% Caption: allergen tags (text[], GIN-indexed, CHECK-constrained to the 11-value set) live on ingredients;
+%% per-recipe allergens are derived at read time, not stored. ingredient_substitutions has a composite
+%% UNIQUE on (original_ingredient_id, substitute_ingredient_id) — shown by the two ||--o{ relationships,
+%% not inline. recipe_vectors.attribute_vector is vector(4) [speed, minimalPrep, protein, lowCalorie] —
+%% written vector4 because Mermaid ER has no vector type; IVFFlat cosine index, lists=1.
+%% recipe_variants.variant_recipe_id is UNIQUE in the schema (not marked UK here because the column
+%% also appears as FK). Future table image_assets (canonical key, R2 object key, approval status) is
+%% designed but not built; step nodes will gain image_asset_id -> image_assets.id.
+erDiagram
+    recipes {
+        uuid id PK
+        varchar title
+        varchar slug UK
+        text description
+        text hero_image_url
+        int base_servings
+        int prep_time_minutes
+        int cook_time_minutes
+        int total_time_minutes
+        int calories_per_serving
+        numeric protein_grams
+        jsonb step_dependency_graph
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ingredients {
+        uuid id PK
+        varchar name UK
+        varchar category
+        varchar base_unit
+        text_array allergens
+        timestamptz created_at
+    }
+    recipe_ingredients {
+        uuid id PK
+        uuid recipe_id FK
+        uuid ingredient_id FK
+        double quantity_base
+        varchar unit
+        text notes
+        bool is_optional
+    }
+    ingredient_substitutions {
+        uuid id PK
+        uuid original_ingredient_id FK
+        uuid substitute_ingredient_id FK
+        double conversion_ratio
+        text_array dietary_tags
+        timestamptz created_at
+    }
+    recipe_vectors {
+        uuid recipe_id PK
+        vector4 attribute_vector
+        timestamptz updated_at
+    }
+    recipe_variants {
+        uuid id PK
+        uuid base_recipe_id FK
+        uuid variant_recipe_id FK
+        varchar variant_type
+        text notes
+        timestamptz created_at
+    }
+
+    recipes ||--o{ recipe_ingredients : has
+    ingredients ||--o{ recipe_ingredients : "used in"
+    ingredients ||--o{ ingredient_substitutions : original
+    ingredients ||--o{ ingredient_substitutions : substitute
+    recipes ||--o| recipe_vectors : has
+    recipes ||--o{ recipe_variants : base
+    recipes ||--o| recipe_variants : variant

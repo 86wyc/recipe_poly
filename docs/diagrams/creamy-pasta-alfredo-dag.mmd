@@ -1,0 +1,15 @@
+%%{init: {"flowchart":{"htmlLabels":false,"wrappingWidth":320,"nodeSpacing":60,"rankSpacing":70},"themeVariables":{"fontSize":"16px"}}}%%
+%% Caption: creamy pasta alfredo step DAG from seed data. Parallel roots pasta-1 (boil) and pasta-2 (garlic);
+%% pasta-3 (cream) depends on pasta-2; pasta-4 (combine) depends on pasta-1 and pasta-3; pasta-5 on pasta-4.
+%% Captions carry duration_minutes and visual_cue from the step nodes.
+flowchart TD
+    P1["pasta-1 · Boil the pasta<br/>10 min · al dente: flexible but firm in centre<br/>root"]
+    P2["pasta-2 · Soften the garlic<br/>3 min · garlic pale gold, butter foaming<br/>root"]
+    P3["pasta-3 · Thicken the cream<br/>4 min · nappe: coats spoon, clear line"]
+    P4["pasta-4 · Toss with pasta and cheese<br/>3 min · glossy, sauce no longer pools<br/>depends: pasta-1, pasta-3"]
+    P5["pasta-5 · Finish and serve<br/>2 min · steaming, glossy, parsley + pepper"]
+
+    P1 --> P4
+    P2 --> P3
+    P3 --> P4
+    P4 --> P5
