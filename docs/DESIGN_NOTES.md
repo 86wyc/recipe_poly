@@ -171,15 +171,33 @@ want the plain cards. The data (the DAG) is already there.
 
 ## 5. Recommendation notes
 
-- **Cosine scoring is a formula problem, separate from the pooler P0.**
-  Observed: similarity scores cluster tightly at 99–93% across quite
-  different slider inputs — the scoring *shape* is not discriminating
-  (near-uniform high scores), rather than the scores being wrong in
-  absolute terms. This is a scoring-formula issue (how the 4D similarity is
-  computed/normalised) and is separate from the intermittent 500 / latency
-  P0 (pooler port suspect, unverified). M2 handles both but they are two
-  different problems: the formula affects *which* recipes rank; the P0
-  affects *whether the request succeeds*.
+- **Cosine scoring: ranking is sound; the displayed score is compressed — a
+  presentation issue, not a formula bug.** `findSimilarRecipes` computes
+  `similarity = 1 - cosine_distance(attribute_vector, user_vector)` and orders
+  by distance ascending. With three very different probe vectors the top-5
+  sets differ (speed/prep-high → mug cake/mayonnaise/cookies; protein/lowCal-high
+  → grilled chicken salad/salmon/roast chicken; neutral → risotto/smoothie/shrimp),
+  so the ranking discriminates. Scores cluster at 0.79–1.00 because cosine
+  similarity of non-negative `[0,1]^4` vectors is inherently high — the
+  `% match` pill (e.g. "99% match") overstates. No formula change is planned;
+  the display moves to a label ("Best match" / "Good match") rather than an
+  arbitrary rescale.
+- **Local p95 ≈ 922 ms with 0/50 errors is remote-DB round-trip latency, not
+  the formula and not the 500.** The harness baseline against localhost
+  (`docs/eval/out/p95-*.json`, gitignored) shows p50 = 921.7, p95 = 924.3,
+  p99 = 929.3 ms — a flat ~920 ms per request with no errors. `DATABASE_URL`
+  points at the Supabase pooler in `ap-southeast-2`; the local→Sydney round
+  trips dominate. The p95 <300 ms target applies **on Vercel**, measured with
+  `--allow-remote --n 20`, not on localhost. The intermittent 500 remains a
+  separate serverless/pooler-port question and is unchanged by this.
+- **Prod baseline (Vercel) p50 1934 ms / p95 2153 ms, 0/20 errors — worse
+  than local; target FAIL.** The recommendations path is 7 sequential
+  round-trips (1 vector search + 6 hydration queries) through a `max: 1`
+  pool. 7 × cross-region RTT ≈ 2.1 s matches the measurement, so the dominant
+  factor is cross-region latency (Vercel function region vs Supabase
+  `ap-southeast-2`), not any single slow query. Open: confirm the Vercel
+  function region and `DATABASE_URL` port, pin the region if it is not
+  `syd1`, then re-baseline.
 - The vector stays 4D `[speed, minimalPrep, protein, lowCalorie]`; the guest
   overlay (`guestVector`, `guestWeight`) is the only "personalization" today.
 - Dietary preference filters (section 3) would be an *additional* query
