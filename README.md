@@ -47,7 +47,7 @@ recipe_poly/
 │   ├── DEPLOYMENT.md
 │   ├── FRONTEND.md
 │   ├── RECOMMENDATION_ENGINE.md
-│   └── SYNC_DAEMON.md
+│   ├── SYNC_DAEMON.md
 │   └── diagrams/         # Mermaid .mmd sources; render with `npm run diagrams` → out/ (gitignored)
 └── agent.md                # operational guide (incl. migration workflow)
 ```
