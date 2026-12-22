@@ -75,7 +75,7 @@ export async function findSimilarRecipes(
     })
     .from(recipeVectors)
     .where(whereClause)
-    .orderBy(asc(distance))
+    .orderBy(asc(distance), asc(recipeVectors.recipeId))
     .limit(limit);
 
   return rows;
