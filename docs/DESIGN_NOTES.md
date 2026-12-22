@@ -209,3 +209,31 @@ want the plain cards. The data (the DAG) is already there.
 - `min_servings` (section 1) can optionally filter recommendations ("can't
   make this for 2 people with that equipment"), but that is a filter, not a
   scoring change.
+
+---
+
+## 6. Recent and saved recipes
+
+**Problem.** There is no way to get back to a recipe you looked at or to keep
+one for later. Browsing and the recommendation grid are the only discovery
+paths; a recipe is reachable only by re-searching or re-running the sliders.
+
+**Proposed shape (interim).** `localStorage` only — there is no account
+system, so nothing server-side.
+
+- **Recent**: on visiting `/recipes/[slug]`, push the slug to a capped list
+  (last 10, most recent first, de-duplicated). Show a "Recently viewed" row
+  on the home page / browse page when non-empty; clear button.
+- **Saved**: a bookmark toggle on the recipe page header and on `RecipeCard`
+  (star icon); `localStorage` list of slugs. A "Saved" filter/row on the
+  browse page. Un-save from the same control.
+- Both lists store slugs only (no data snapshots — the recipe page fetches
+  fresh).
+- No sync across devices, no expiry on saved, recent capped at 10.
+
+**Not proposed (now).** Server-side persistence — that needs accounts (auth
+is not built). A `saved_recipes(user_id, recipe_id)` table and a
+`recent_views` table are the natural schema when accounts land; design note
+only, no migration now.
+
+**Effort.** Frontend-only localStorage; small.

@@ -8,7 +8,7 @@ import {
   calculateEffectiveVector,
   type RecommendationResult,
 } from '@/lib/api-client';
-import { RecipeCard } from '@/components/RecipeCard';
+import { RecipeCard, type BadgeMode } from '@/components/RecipeCard';
 import { SliderControl } from '@/components/SliderControl';
 
 const DEFAULT_VECTOR: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
@@ -40,8 +40,20 @@ export default function HomePage() {
   const debouncedVector = useDebounce(effectiveVector, 250);
 
   const [results, setResults] = useState<RecommendationResult[]>([]);
+  const [badgeMode, setBadgeMode] = useState<BadgeMode>('why+rank');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Badge mode persisted locally (no account system).
+  useEffect(() => {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('recipe-poly:badge-mode') : null;
+    if (saved === 'why+rank' || saved === 'rank' || saved === 'why' || saved === 'tier' || saved === 'score') {
+      setBadgeMode(saved);
+    }
+  }, []);
+  useEffect(() => {
+    if (typeof window !== 'undefined') window.localStorage.setItem('recipe-poly:badge-mode', badgeMode);
+  }, [badgeMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -229,6 +241,30 @@ export default function HomePage() {
           </div>
         )}
 
+        {/* Badge mode selector */}
+        <div className="flex items-center gap-2 mb-4 flex-wrap">
+          <span className="text-sm font-medium text-stone-700">Card badge:</span>
+          {([
+            ['why+rank', 'Why + Rank'],
+            ['rank', 'Rank'],
+            ['why', 'Why'],
+            ['tier', 'Tier'],
+            ['score', 'Score'],
+          ] as const).map(([mode, label]) => (
+            <button
+              key={mode}
+              onClick={() => setBadgeMode(mode)}
+              className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                badgeMode === mode
+                  ? 'bg-stone-900 text-white border-stone-900'
+                  : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Results Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {results.length === 0 && !loading && !error && (
@@ -240,7 +276,7 @@ export default function HomePage() {
               </p>
             </div>
           )}
-          {results.map((item) => (
+          {results.map((item, i) => (
             <RecipeCard
               key={item.recipeId}
               recipe={{
@@ -249,6 +285,8 @@ export default function HomePage() {
                 ingredientCount: item.recipe.ingredients.length,
               }}
               similarityScore={item.similarityScore}
+              rank={i + 1}
+              badgeMode={badgeMode}
             />
           ))}
         </div>

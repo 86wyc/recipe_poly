@@ -2,6 +2,8 @@
 
 import Image from 'next/image';
 
+export type BadgeMode = 'why+rank' | 'rank' | 'why' | 'tier' | 'score';
+
 export interface CardRecipe {
   title: string;
   slug: string;
@@ -33,11 +35,22 @@ function getDietaryTags(attributeVector: number[] | null | undefined): string[] 
 export function RecipeCard({
   recipe,
   similarityScore,
+  rank,
+  badgeMode = 'why+rank',
 }: {
   recipe: CardRecipe;
   similarityScore?: number;
+  rank?: number;
+  badgeMode?: BadgeMode;
 }) {
   const tags = getDietaryTags(recipe.attributeVector);
+  const showWhy = badgeMode === 'why' || badgeMode === 'why+rank';
+  const showRank = rank !== undefined && (badgeMode === 'rank' || badgeMode === 'why+rank');
+  const tierLabel =
+    badgeMode === 'tier' && similarityScore !== undefined
+      ? matchLabel(similarityScore)
+      : null;
+  const showScore = badgeMode === 'score' && similarityScore !== undefined;
 
   return (
     <a
@@ -60,14 +73,26 @@ export function RecipeCard({
           <h2 className="text-lg font-semibold text-stone-900 leading-tight">
             {recipe.title}
           </h2>
-          {similarityScore !== undefined && matchLabel(similarityScore) !== null && (
-            <span className="ml-2 px-2 py-1 bg-stone-900 text-white text-xs rounded-full whitespace-nowrap">
-              {matchLabel(similarityScore)}
-            </span>
-          )}
+          <div className="flex items-center gap-1 ml-2 whitespace-nowrap">
+            {showRank && (
+              <span className="px-2 py-1 bg-stone-900 text-white text-xs rounded-full">
+                #{rank}
+              </span>
+            )}
+            {tierLabel && (
+              <span className="px-2 py-1 bg-stone-900 text-white text-xs rounded-full">
+                {tierLabel}
+              </span>
+            )}
+            {showScore && (
+              <span className="px-2 py-1 bg-stone-900 text-white text-xs rounded-full">
+                {similarityScore!.toFixed(2)}
+              </span>
+            )}
+          </div>
         </div>
 
-        {tags.length > 0 && (
+        {showWhy && tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-2">
             {tags.map((tag) => (
               <span
