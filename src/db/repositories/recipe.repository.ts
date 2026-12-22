@@ -229,16 +229,17 @@ export function validateAttributeVector(v: number[]): void {
 // ============================================================================
 
 async function buildRecipeWithDetails(whereClause: SQL, targetServings: number): Promise<RecipeWithDetails | null> {
-  const [recipe] = await db.select().from(recipes).where(whereClause).limit(1);
-  if (!recipe) return null;
+  // recipe + vector in one query (LEFT JOIN); allergens derived from ingredient rows.
+  const [row] = await db
+    .select({ recipe: recipes, vector: recipeVectors })
+    .from(recipes)
+    .leftJoin(recipeVectors, eq(recipeVectors.recipeId, recipes.id))
+    .where(whereClause)
+    .limit(1);
+  if (!row) return null;
+  const recipe = row.recipe;
 
-  const allergenRows = await db
-    .selectDistinct({ allergen: sql<string>`unnest(${ingredients.allergens})` })
-    .from(recipeIngredients)
-    .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
-    .where(eq(recipeIngredients.recipeId, uuidParam(recipe.id)));
-
-  const [ingRows, vecRows, childRows, parentRows] = await Promise.all([
+  const [ingRows, childRows, parentRows] = await Promise.all([
     db.select({
       id: recipeIngredients.id,
       ingredientId: recipeIngredients.ingredientId,
@@ -254,7 +255,6 @@ async function buildRecipeWithDetails(whereClause: SQL, targetServings: number):
       .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
       .where(eq(recipeIngredients.recipeId, uuidParam(recipe.id)))
       .orderBy(asc(ingredients.name)),
-    db.select().from(recipeVectors).where(eq(recipeVectors.recipeId, uuidParam(recipe.id))).limit(1),
     db.select({ id: recipes.id, title: recipes.title, slug: recipes.slug, variantType: recipeVariants.variantType, notes: recipeVariants.notes })
       .from(recipeVariants)
       .innerJoin(recipes, eq(recipeVariants.variantRecipeId, recipes.id))
@@ -267,12 +267,15 @@ async function buildRecipeWithDetails(whereClause: SQL, targetServings: number):
       .limit(1),
   ]);
 
+  const allergenSet = new Set<string>();
+  for (const i of ingRows) for (const a of i.allergens) allergenSet.add(a);
+
   return {
     recipe,
     ingredients: ingRows.map((i) => ({ ...i, scaledQuantity: i.quantityBase * targetServings })),
     stepDependencyGraph: recipe.stepDependencyGraph,
-    allergens: allergenRows.map((r) => r.allergen).sort(),
-    vector: vecRows[0] ?? null,
+    allergens: [...allergenSet].sort(),
+    vector: row.vector && row.vector.recipeId ? row.vector : null,
     childVariants: childRows,
     parentVariant: parentRows[0] ?? null,
   };
@@ -289,8 +292,16 @@ export async function getRecipesByIds(
   if (ids.length === 0) return [];
   if (targetServings <= 0) throw new Error('[Recipe] targetServings must be > 0');
 
-  // 1) base recipes
-  const recipeRows = await db.select().from(recipes).where(inArray(recipes.id, ids));
+  // 1) base recipes + vectors (LEFT JOIN)
+  const baseRows = await db
+    .select({ recipe: recipes, vector: recipeVectors })
+    .from(recipes)
+    .leftJoin(recipeVectors, eq(recipeVectors.recipeId, recipes.id))
+    .where(inArray(recipes.id, ids));
+  const recipeRows = baseRows.map((b) => b.recipe);
+  const vecByRecipeFromJoin = new Map(
+    baseRows.filter((b) => b.vector && b.vector.recipeId).map((b) => [b.recipe.id, b.vector!]),
+  );
 
   if (recipeRows.length === 0) return [];
 
@@ -312,8 +323,7 @@ export async function getRecipesByIds(
     .where(inArray(recipeIngredients.recipeId, ids))
     .orderBy(asc(ingredients.name));
 
-  // 3) vectors for ALL recipes
-  const vecRows = await db.select().from(recipeVectors).where(inArray(recipeVectors.recipeId, ids));
+  // 3) vectors are folded into the base query above (vecByRecipeFromJoin)
 
   // 4) child variants for ALL recipes
   const childRows = await db.select({
@@ -328,16 +338,6 @@ export async function getRecipesByIds(
     .innerJoin(recipes, eq(recipeVariants.variantRecipeId, recipes.id))
     .where(inArray(recipeVariants.baseRecipeId, ids))
     .orderBy(asc(recipes.title));
-
-  // 5b) allergens for ALL recipes (derived, union of ingredient tags)
-  const allergenRows = await db
-    .selectDistinct({
-      recipeId: recipeIngredients.recipeId,
-      allergen: sql<string>`unnest(${ingredients.allergens})`,
-    })
-    .from(recipeIngredients)
-    .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
-    .where(inArray(recipeIngredients.recipeId, ids));
 
   // 5) parent variant for ALL recipes
   const parentRows = await db.select({
@@ -359,7 +359,7 @@ export async function getRecipesByIds(
     if (!ingByRecipe.has(k)) ingByRecipe.set(k, []);
     ingByRecipe.get(k)!.push(r);
   }
-  const vecByRecipe = new Map(vecRows.map((v) => [v.recipeId, v]));
+  const vecByRecipe = vecByRecipeFromJoin;
   const childByRecipe = new Map<string, typeof childRows>();
   for (const r of childRows) {
     const k = r.baseRecipeId;
@@ -367,11 +367,13 @@ export async function getRecipesByIds(
     childByRecipe.get(k)!.push(r);
   }
   const parentByRecipe = new Map(parentRows.map((p) => [p.variantRecipeId, p]));
+  // allergens derived from the ingredient rows fetched above (each row has allergens)
   const allergensByRecipe = new Map<string, string[]>();
-  for (const a of allergenRows) {
-    if (!allergensByRecipe.has(a.recipeId)) allergensByRecipe.set(a.recipeId, []);
-    allergensByRecipe.get(a.recipeId)!.push(a.allergen);
+  for (const i of ingRows) {
+    if (!allergensByRecipe.has(i.recipeId)) allergensByRecipe.set(i.recipeId, []);
+    allergensByRecipe.get(i.recipeId)!.push(...i.allergens);
   }
+  for (const [rid, list] of allergensByRecipe) allergensByRecipe.set(rid, [...new Set(list)]);
 
   return recipeRows.map((recipe) => {
     const ings = (ingByRecipe.get(recipe.id) ?? []).map((i) => ({
