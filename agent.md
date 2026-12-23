@@ -27,7 +27,7 @@ Architecture pipeline: Local Admin Studio (Ollama + ComfyUI) → Python Sync Dae
 | Database | PostgreSQL 16 + pgvector | Supabase free tier (project `pqspkbpfvbiciyhfhczz`, region `ap-southeast-2`) |
 | Object Storage | Cloudflare R2 (configured, unused — no objects uploaded yet) | — |
 | Sync Daemon | Python 3.12 CLI (Typer, httpx, aioboto3, Pillow, structlog) | Local Pop!_OS (RTX 5070 Ti) |
-| Local AI | Ollama (`llama3:8b-instruct-q8_0`), ComfyUI + FLUX.1-schnell | Local |
+| Local AI | Ollama (`qwen2.5:14b` in `.env.daemon`; config default `llama3:8b-instruct-q8_0`), ComfyUI + `dreamshaper_8.safetensors` (SD1.5, workflow `sync_daemon/workflows/comfy_recipe.json`) | Local |
 
 ## 5. Repository Structure
 ```

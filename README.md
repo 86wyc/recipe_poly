@@ -34,8 +34,8 @@ recipe_poly/
 │   ├── src/components/
 │   ├── src/lib/api-client.ts
 │   └── vercel.json
-├── sync_daemon/            # Python CLI (Local Admin Daemon)
-│   ├── cli.py
+├── cli.py                  # Python CLI entrypoint (sync daemon)
+├── sync_daemon/            # Python daemon package
 │   ├── config.py
 │   ├── clients/
 │   ├── pipeline/
@@ -56,7 +56,7 @@ recipe_poly/
 
 - **Backend**: Node.js 24, Supabase account (PostgreSQL 16 + pgvector), Vercel account.
 - **Frontend**: Node.js 24.
-- **Sync Daemon**: Pop!_OS (Linux), Python 3.12, Ollama (`llama3:8b-instruct-q8_0`), ComfyUI + FLUX.1-schnell, ImageMagick.
+- **Sync Daemon**: Pop!_OS (Linux), Python 3.12, Ollama (`qwen2.5:14b` in `.env.daemon`), ComfyUI + `dreamshaper_8.safetensors` (SD1.5), ImageMagick.
 - **Cloud**: Cloudflare R2 (configured, unused — no objects uploaded yet).
 
 ## Setup

@@ -18,6 +18,7 @@ Runs on Pop!_OS with an RTX 5070 Ti.
 python cli.py sync --file <path>
 python cli.py sync --file <path> --dry-run
 python cli.py sync --file <path> --stub-services
+# note: cli.py is at the repository root (./cli.py), not inside sync_daemon/
 ```
 
 - `--dry-run`: runs pipeline without uploading or POSTing.
