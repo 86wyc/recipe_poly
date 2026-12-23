@@ -4,7 +4,14 @@ import { useEffect, useState } from 'react';
 import mermaid from 'mermaid';
 import DOMPurify from 'dompurify';
 
-mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' });
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'neutral',
+  securityLevel: 'strict',
+  // Native SVG <text> instead of <foreignObject> so DOMPurify.sanitize keeps the
+  // node labels (foreignObject HTML content is stripped → grey boxes, no text).
+  flowchart: { htmlLabels: false },
+});
 
 export function MermaidChart({ graphDefinition }: { graphDefinition: string }) {
   const [sanitizedSvg, setSanitizedSvg] = useState<string>('');
