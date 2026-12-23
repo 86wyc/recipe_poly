@@ -7,6 +7,7 @@ Returns the public URL if R2_PUBLIC_BASE_URL is configured.
 
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 import aioboto3
 import structlog
@@ -34,6 +35,17 @@ class R2Client:
         self.timeout = settings.R2_UPLOAD_TIMEOUT
         # Public base URL for uploaded objects (e.g., https://pub-xxx.r2.dev)
         self.public_base_url = getattr(settings, "R2_PUBLIC_BASE_URL", None)
+        # R2's S3 API expects the bare account endpoint; a path (e.g. the bucket
+        # name) gets doubled by the S3 SDK (endpoint + /bucket + /key) and the
+        # object lands under the wrong key. Fail fast with a clear message.
+        if self.endpoint_url:
+            path = urlparse(self.endpoint_url).path.rstrip("/")
+            if path:
+                raise R2UploadError(
+                    f"R2_ENDPOINT_URL must be the bare account endpoint "
+                    f"(https://<account-id>.r2.cloudflarestorage.com), not {path!r}. "
+                    f"Use R2_BUCKET_NAME for the bucket."
+                )
 
     async def upload_file(self, local_path: Path, object_key: str) -> str:
         """
@@ -55,7 +67,7 @@ class R2Client:
         if not self.endpoint_url or not self.access_key or not self.bucket_name:
             raise R2UploadError(
                 "R2 is not configured. Set R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, "
-                "R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME in sync_daemon/.env.daemon."
+                "R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME in .env.daemon (repo root)."
             )
 
         try:
