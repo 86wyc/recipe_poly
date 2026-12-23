@@ -22,7 +22,8 @@ function buildMermaidChart(steps: StepDependencyNode[]): string {
   let chart = 'graph TD\n';
   steps.forEach((step) => {
     const id = step.step_id.replace(/[^a-zA-Z0-9_]/g, '_');
-    const label = step.description.replace(/"/g, "'");
+    const raw = (step.title ?? step.description).replace(/"/g, "'");
+    const label = raw.length > 60 ? raw.slice(0, 57) + '…' : raw;
     chart += `  ${id}["${label}"]\n`;
   });
   steps.forEach((step) => {
@@ -197,7 +198,7 @@ export default function RecipeDetailPage() {
             </ol>
           )}
 
-          {stepDependencyGraph.length > 0 && (
+          {stepDependencyGraph.some((s) => s.depends_on_step_ids.length > 0) && (
             <>
               <h2 className="text-xl font-semibold text-stone-900 mb-4">Step Flow</h2>
               <MermaidChart graphDefinition={buildMermaidChart(stepDependencyGraph)} />
