@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import mermaid from 'mermaid';
-import DOMPurify from 'dompurify';
 
 mermaid.initialize({
   startOnLoad: false,
@@ -23,7 +22,9 @@ export function MermaidChart({ graphDefinition }: { graphDefinition: string }) {
         const id = `mermaid-${Math.random().toString(36).substring(2, 9)}`;
         const { svg } = await mermaid.render(id, graphDefinition);
         if (isMounted) {
-          setSanitizedSvg(DOMPurify.sanitize(svg));
+          // mermaid.render with securityLevel:'strict' already sanitises/escapes
+          // the chart; DOMPurify was stripping the SVG text (grey boxes, no labels).
+          setSanitizedSvg(svg);
         }
       } catch (err) {
         console.error('[Mermaid Render Error]:', err);
