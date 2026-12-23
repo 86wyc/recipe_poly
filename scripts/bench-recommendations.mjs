@@ -43,9 +43,15 @@ async function one(i) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  const st = res.headers.get('server-timing') || '';
   await res.arrayBuffer();
   const ms = performance.now() - t0;
-  return { status: res.status, ms };
+  const server = {};
+  for (const part of st.split(',')) {
+    const m = part.trim().match(/^([a-z0-9_-]+);dur=([0-9.]+)/i);
+    if (m) server[m[1]] = Number(m[2]);
+  }
+  return { status: res.status, ms, server };
 }
 
 function pct(sorted, p) {
@@ -68,9 +74,21 @@ async function main() {
   };
   console.log(JSON.stringify(stat));
   console.log(`target p95 < 300 ms: ${stat.p95 < 300 ? 'PASS' : 'FAIL'}`);
+  // server-side (Server-Timing) summary, when the header is present
+  const serverStats = {};
+  for (const key of ['app', 'search', 'hydrate']) {
+    const vals = ok.map((r) => r.server?.[key]).filter((v) => typeof v === 'number').sort((a, b) => a - b);
+    if (vals.length) {
+      serverStats[key] = {
+        p50: +pct(vals, 50).toFixed(1), p95: +pct(vals, 95).toFixed(1),
+        p99: +pct(vals, 99).toFixed(1), max: +vals[vals.length - 1].toFixed(1),
+      };
+    }
+  }
+  if (Object.keys(serverStats).length) console.log('server-timing:', JSON.stringify(serverStats));
   mkdirSync('docs/eval/out', { recursive: true });
   const out = join('docs/eval/out', `p95-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  writeFileSync(out, JSON.stringify({ url: URL_, ...stat, samples: results }, null, 2));
+  writeFileSync(out, JSON.stringify({ url: URL_, ...stat, server: serverStats, samples: results }, null, 2));
   console.log('wrote', out);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

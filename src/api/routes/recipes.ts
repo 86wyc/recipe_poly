@@ -21,8 +21,18 @@ import {
 import { ApiError } from '../errors';
 
 // ============================================================================
+// Server-Timing helpers (client-observed vs server-side timing for the eval)
+// ============================================================================
+
+function setServerTiming(c: { header: (k: string, v: string) => void }, metrics: Array<[string, number]>): void {
+  const value = metrics.map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`).join(', ');
+  c.header('Server-Timing', value);
+}
+
+// ============================================================================
 // Recipe CRUD Router (mounted at /api/recipes)
 // ============================================================================
+
 
 export const recipesRouter = new Hono();
 
@@ -44,6 +54,7 @@ function parseUuid(id: string): string {
 }
 
 recipesRouter.get('/', async (c) => {
+  const t0 = performance.now();
   const parsed = ListRecipesQuerySchema.safeParse({
     q: c.req.query('q'),
     allergen: c.req.queries('allergen'),
@@ -62,6 +73,7 @@ recipesRouter.get('/', async (c) => {
     page: parsed.data.page,
     limit: parsed.data.limit,
   });
+  setServerTiming(c, [['app', performance.now() - t0]]);
   return c.json({
     success: true,
     data: {
@@ -75,6 +87,7 @@ recipesRouter.get('/', async (c) => {
 });
 
 recipesRouter.get('/:id', async (c) => {
+  const t0 = performance.now();
   const id = parseUuid(c.req.param('id'));
   const servings = parseServings(c.req.query('servings'));
 
@@ -83,10 +96,12 @@ recipesRouter.get('/:id', async (c) => {
     throw new ApiError(404, 'Recipe not found');
   }
 
+  setServerTiming(c, [['app', performance.now() - t0]]);
   return c.json({ success: true, data: recipe });
 });
 
 recipesRouter.get('/slug/:slug', async (c) => {
+  const t0 = performance.now();
   const slug = c.req.param('slug');
   const servings = parseServings(c.req.query('servings'));
 
@@ -95,6 +110,7 @@ recipesRouter.get('/slug/:slug', async (c) => {
     throw new ApiError(404, 'Recipe not found');
   }
 
+  setServerTiming(c, [['app', performance.now() - t0]]);
   return c.json({ success: true, data: recipe });
 });
 
@@ -112,6 +128,7 @@ recipesRouter.post('/', async (c) => {
 export const recommendationRouter = new Hono();
 
 recommendationRouter.post('/recommendations', async (c) => {
+  const t0 = performance.now();
   const body = RecommendationInputSchema.parse(await c.req.json());
 
   const effectiveVector = calculateEffectiveVector(
@@ -120,14 +137,17 @@ recommendationRouter.post('/recommendations', async (c) => {
     body.guestWeight,
   );
 
+  const tSearch0 = performance.now();
   const similarResults = await findSimilarRecipes(
     effectiveVector,
     body.limit,
     body.excludeRecipeIds,
   );
+  const tSearch1 = performance.now();
 
   const recipeIds = similarResults.map((r) => r.recipeId);
   const details = await getRecipesByIds(recipeIds);
+  const tHydrate1 = performance.now();
   const byId = new Map(details.map((d) => [d.recipe.id, d]));
 
   const finalResults = similarResults
@@ -137,6 +157,11 @@ recommendationRouter.post('/recommendations', async (c) => {
     })
     .filter((x): x is { recipeId: string; similarityScore: number; recipe: RecipeWithDetails } => x !== null);
 
+  setServerTiming(c, [
+    ['app', performance.now() - t0],
+    ['search', tSearch1 - tSearch0],
+    ['hydrate', tHydrate1 - tSearch1],
+  ]);
   return c.json({ success: true, data: finalResults });
 });
 

@@ -13,6 +13,7 @@ app.use(
   cors({
     origin: (origin) => (allowedOrigins.includes(origin) ? origin : undefined),
     credentials: true,
+    exposeHeaders: ['Server-Timing'],
   }),
 );
 
