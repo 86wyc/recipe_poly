@@ -1,0 +1,2 @@
+participant_id,order,condition,sus_q1,sus_q2,sus_q3,sus_q4,sus_q5,sus_q6,sus_q7,sus_q8,sus_q9,sus_q10,sus_score,comp_q1,comp_q2,comp_q3,time_to_cue_s,preference,notes
+P01,A-first,B,5,1,4,2,5,1,4,2,5,1,90,correct,partial,correct,6,B,"example row — replace; two rows per participant (A and B)"
