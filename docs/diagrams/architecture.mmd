@@ -1,8 +1,8 @@
 %%{init: {"flowchart":{"htmlLabels":false,"wrappingWidth":320,"nodeSpacing":60,"rankSpacing":70},"themeVariables":{"fontSize":"16px"}}}%%
 %% Caption: Browser -> Next.js (Vercel) -> Hono API (Vercel) -> Supabase PostgreSQL 16 + pgvector (solid, live).
-%% Dashed: sync_daemon (Ollama + ComfyUI) is stubbed and not exercised end-to-end; Cloudflare R2 is
-%% configured but unused (no objects uploaded). Pooler port (session 5432 vs transaction 6543) is the
-%% unverified P0 suspect. R2 is a cloud service, not local — shown separately.
+%% sync_daemon (Ollama + ComfyUI) runs stages 1-5 live: it POSTs to the Hono API and uploads hero images
+%% to Cloudflare R2. R2 is a cloud service (own node), not local. Pooler port (session 5432 vs transaction
+%% 6543) remains [VERIFY port]: unverified, not reproduced after the region pin.
 flowchart TB
     B["Browser"]
 
@@ -14,16 +14,16 @@ flowchart TB
     DB[("Supabase<br/>PostgreSQL 16 + pgvector")]
 
     subgraph Local["Local Pop!_OS (not deployed)"]
-        D["sync_daemon<br/>Ollama + ComfyUI"]
+        D["sync_daemon<br/>Ollama + ComfyUI<br/>stages 1-5 live"]
     end
 
-    R2["Cloudflare R2"]
+    R2["Cloudflare R2<br/>hero image upload (live)"]
 
     B -->|HTTPS| F
     F -->|API base URL| H
     H -->|"pooler [VERIFY port]"| DB
-    D -.->|stub only| H
-    D -.->|planned, unused| R2
+    D -->|"POST /api/recipes"| H
+    D -->|"hero upload (live)"| R2
 
     classDef off stroke-dasharray: 5 5,color:#666
     class D,R2 off
